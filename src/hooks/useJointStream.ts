@@ -9,6 +9,9 @@
  * - Every message goes through parseFrame, so bad data can never move the arm.
  * - Also measures messages per second and mean latency (receive time − server timestamp)
  *   once per second for the telemetry cards.
+ * - Fleet: the server simulates several robots. `robot` picks which one to watch (a
+ *   "subscribe" message, sent on connect and on every change); a twice-a-second
+ *   `fleet` summary lists them all for the overview.
  * - Two-way control: `take(token)`, `command(joints)` and `release()` send messages back
  *   to the server. Frames say who drives the arm and, while a browser does, the commanded
  *   pose (`cmd`), so the UI can show commanded vs actual.
@@ -19,11 +22,32 @@ import { parseFrame, type Frame, type Joints } from "@/lib/robot/joints";
 /** What the server says about control, sent only to the browser it concerns. */
 export type ControlEvent = { event: "granted" | "denied" | "released"; reason?: string; at: number };
 
+/** One robot in the fleet overview. */
+export type FleetRobot = Joints & { id: string; name: string; controller: "program" | "remote" };
+
+/** Validates the fleet summary: anything malformed is dropped, angles go through parseFrame. */
+function parseFleet(raw: unknown): FleetRobot[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r) => {
+    if (!r || typeof r !== "object") return [];
+    const { id, name, controller } = r as Record<string, unknown>;
+    const pose = parseFrame({ ...(r as object), t: 0 });
+    if (typeof id !== "string" || typeof name !== "string" || !pose) return [];
+    const { base, shoulder, elbow, wrist } = pose;
+    return [{ id, name, controller: controller === "remote" ? "remote" : "program", base, shoulder, elbow, wrist } as FleetRobot];
+  });
+}
+
 export type Status = "connecting" | "open" | "closed";
 
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8080";
 
-export function useJointStream(enabled: boolean, url: string = WS_URL) {
+export function useJointStream(enabled: boolean, robot: string | null = null, url: string = WS_URL) {
+  const [fleet, setFleet] = useState<FleetRobot[]>([]);
+  const robotRef = useRef(robot); // read inside socket handlers without reconnecting on change
+  useEffect(() => {
+    robotRef.current = robot;
+  }, [robot]);
   const [frame, setFrame] = useState<Frame | null>(null);
   const [status, setStatus] = useState<Status>("closed");
   const [rate, setRate] = useState(0); // messages per second
@@ -49,6 +73,7 @@ export function useJointStream(enabled: boolean, url: string = WS_URL) {
       socket.current = ws;
       ws.onopen = () => {
         attempt = 0;
+        if (robotRef.current) ws?.send(JSON.stringify({ type: "subscribe", robot: robotRef.current }));
         setStatus("open");
         setConnectedAt(Date.now());
       };
@@ -59,7 +84,21 @@ export function useJointStream(enabled: boolean, url: string = WS_URL) {
         } catch {
           return;
         }
-        const msg = data as { type?: unknown; event?: unknown; reason?: unknown; controller?: unknown; cmd?: unknown };
+        const msg = data as {
+          type?: unknown;
+          event?: unknown;
+          reason?: unknown;
+          controller?: unknown;
+          cmd?: unknown;
+          robot?: unknown;
+          robots?: unknown;
+        };
+        if (msg.type === "fleet") {
+          setFleet(parseFleet(msg.robots));
+          return;
+        }
+        // Just after switching robots, a frame or two of the old one can still arrive: skip them
+        if (robotRef.current && typeof msg.robot === "string" && msg.robot !== robotRef.current) return;
         if (msg.type === "control") {
           if (msg.event === "granted" || msg.event === "denied" || msg.event === "released") {
             setControl({ event: msg.event, reason: typeof msg.reason === "string" ? msg.reason : undefined, at: Date.now() });
@@ -116,6 +155,7 @@ export function useJointStream(enabled: boolean, url: string = WS_URL) {
       setCommanded(null);
       setController("program");
       setControl(null); // leaving Live mode closes the socket, which releases control
+      setFleet([]);
     };
   }, [enabled, url]);
 
@@ -123,6 +163,11 @@ export function useJointStream(enabled: boolean, url: string = WS_URL) {
     const ws = socket.current;
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   }, []);
+
+  // Switching robots on an open connection: tell the server (connecting sends it in onopen)
+  useEffect(() => {
+    if (robot) send({ type: "subscribe", robot });
+  }, [robot, send]);
   const take = useCallback((token: string) => send({ type: "take", token }), [send]);
   const command = useCallback((joints: Partial<Joints>) => send({ type: "command", joints }), [send]);
   const release = useCallback(() => send({ type: "release" }), [send]);
@@ -130,5 +175,5 @@ export function useJointStream(enabled: boolean, url: string = WS_URL) {
   /** True while this browser holds control. */
   const inControl = control?.event === "granted";
 
-  return { frame, status, rate, latency, connectedAt, controller, commanded, control, inControl, take, command, release };
+  return { frame, status, rate, latency, connectedAt, controller, commanded, control, inControl, take, command, release, fleet };
 }

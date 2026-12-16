@@ -29,6 +29,7 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Reach envelope**: an "Envelope" toggle draws the arm's workspace: a shaded cross-section that turns with the base, and two rings on the floor marking where the gripper can reach
 - **Alarm history**: every limit hit, collision, unreachable target and stream drop is counted; a stacked bar chart shows the last 10 minutes per minute, with totals and the joint or part that raised the most
 - **Two-way control**: in Live mode, take control of the streamed robot with a token; the sliders then send commands to the server, which moves the arm like a real servo (max 120°/s per joint). Each slider shows the commanded angle with a marker for the actual one, plus the tracking error. One controller at a time, other viewers see who is driving, and control returns to the program after 20 s idle
+- **Multiple robots**: the stream server simulates a fleet of three cells running the same program out of step; a Fleet card in Live mode shows each one's status and lets you pick which to watch, and remote control is per robot
 - **Poses**: Home, Ready, Pick, Place, Twist and Wave presets with eased motion, plus your own saved poses (kept in localStorage)
 - **Telemetry**: messages per second, mean latency, fingertip x/y/z from forward kinematics, and connection uptime
 - **Camera presets**: Iso, Front, Side and Top with smooth transitions, plus auto-rotate
@@ -117,7 +118,7 @@ robot-twin/
 - [x] **Live mode**: WebSocket server, `useJointStream`, Live/Manual toggle, status badge
 - [x] **Chart**: rolling 10 second buffer in Recharts
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
-- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass, end-to-end tests + CI, two-way control
+- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass, end-to-end tests + CI, two-way control, multiple robots
 - [ ] **Deploy**: web on Vercel, server on Render or Railway, set `NEXT_PUBLIC_WS_URL` to the `wss://` URL
 - [ ] **README polish**: demo link, GIF, short "what I learned" section
 

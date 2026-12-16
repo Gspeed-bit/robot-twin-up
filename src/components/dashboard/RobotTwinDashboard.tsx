@@ -19,6 +19,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Header from "@/components/dashboard/Header";
+import FleetPanel from "@/components/controls/FleetPanel";
 import JogPanel from "@/components/controls/JogPanel";
 import JointControls, { type Mode } from "@/components/controls/JointControls";
 import PickPlacePanel from "@/components/controls/PickPlacePanel";
@@ -83,7 +84,8 @@ export default function RobotTwinDashboard() {
 
   // ── Where the pose comes from (see the priority list at the top) ────────────
   // The hook only opens a WebSocket while Live mode is on.
-  const stream = useJointStream(mode === "live");
+  const [robot, setRobot] = useState("cell-1"); // which robot of the fleet Live mode watches
+  const stream = useJointStream(mode === "live", robot);
   const { frame, status, rate, latency, connectedAt } = stream;
   const streamed = mode === "live" && frame ? pickJoints(frame) : null;
   const source = streamed ?? manual;
@@ -310,7 +312,11 @@ export default function RobotTwinDashboard() {
   // Mobile: everything stacks in one column.
   return (
     <main className="flex min-h-screen flex-col bg-ivory text-ink lg:h-screen">
-      <Header theme={theme} onToggleTheme={toggleTheme} />
+      <Header
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        watching={mode === "live" ? (stream.fleet.find((r) => r.id === robot)?.name ?? null) : null}
+      />
 
       <div className="grid flex-1 gap-5 p-5 lg:min-h-0 lg:grid-cols-[1fr_380px]">
         <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
@@ -380,6 +386,17 @@ export default function RobotTwinDashboard() {
             onSelect={select}
             override={override}
           />
+          {mode === "live" && (
+            <FleetPanel
+              robots={stream.fleet}
+              watching={robot}
+              onWatch={(id) => {
+                if (id === robot) return;
+                setRobot(id);
+                log(`Watching ${stream.fleet.find((r) => r.id === id)?.name ?? id}`);
+              }}
+            />
+          )}
           {mode === "live" && (
             <RemoteControlPanel
               connected={status === "open"}

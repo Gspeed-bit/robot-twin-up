@@ -8,9 +8,13 @@
  */
 export type JointFrame = { t: number; base: number; shoulder: number; elbow: number; wrist: number };
 
-/** Joint angles (degrees) at time `ms` (epoch milliseconds). Always inside the joint limits. */
-export function motionAt(ms: number): JointFrame {
-  const t = ms / 1000;
+/**
+ * Joint angles (degrees) at time `ms` (epoch milliseconds). Always inside the joint limits.
+ * `phase` (seconds) shifts the pattern, so several robots running the same program are out of step,
+ * like real cells that started at different times.
+ */
+export function motionAt(ms: number, phase = 0): JointFrame {
+  const t = ms / 1000 + phase;
   return {
     t: ms, // timestamp, so the client can measure latency
     base: 90 * Math.sin(t * 0.5), // ±90°, slow sweep

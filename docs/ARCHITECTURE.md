@@ -132,6 +132,15 @@ so it turns with the arm for free, plus two rings on the floor for where click t
 
 ## 6. Realtime and performance
 
+**Multiple robots.** `server/fleet.ts` holds one `RobotController` per robot, each running the program
+with a different `phase` so they move out of step. A browser watches one robot at a time: it sends
+`subscribe` on connect and whenever you pick another, and only that robot's 30 Hz frames are sent to
+it (each frame is serialised once per robot, not once per client). Everyone also gets a small `fleet`
+summary twice a second for the overview, which costs far less than streaming every robot at 30 Hz.
+Control is per robot, and switching robots releases the one you held. Robot ids from the network are
+looked up in a fixed map, so an unknown id is simply ignored. Frames carry `robot`, so the client can
+drop the one or two stale frames of the previous robot that arrive just after a switch.
+
 **Two-way control.** The server owns a `RobotController` (`server/controller.ts`), a plain class with no
 sockets, so it is unit-tested directly. Every tick it moves the arm toward a target at a capped
 speed: the built-in program's pose, or the pose a remote browser commanded. Only one browser can

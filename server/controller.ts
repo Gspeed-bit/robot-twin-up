@@ -34,8 +34,14 @@ export class RobotController {
   private owner: string | null = null;
   private lastCommand = 0;
 
-  constructor(now: number) {
-    const m = motionAt(now);
+  /**
+   * @param phase  offset (seconds) into the built-in program, so each robot of a fleet moves differently
+   */
+  constructor(
+    now: number,
+    private readonly phase = 0,
+  ) {
+    const m = motionAt(now, phase);
     this.actual = { base: m.base, shoulder: m.shoulder, elbow: m.elbow, wrist: m.wrist };
   }
 
@@ -85,7 +91,7 @@ export class RobotController {
       this.owner = null;
       this.target = null;
     }
-    const goal = this.target ?? motionAt(now);
+    const goal = this.target ?? motionAt(now, this.phase);
     const maxStep = MAX_SPEED * dt;
     for (const j of JOINT_NAMES) {
       const d = goal[j] - this.actual[j];

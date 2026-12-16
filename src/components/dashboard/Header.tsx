@@ -2,7 +2,16 @@ import ThemeToggle from "@/components/ui/ThemeToggle";
 import type { Theme } from "@/lib/theme";
 
 /** Top bar: logo, title, interaction hints and the light/dark toggle. */
-export default function Header({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
+export default function Header({
+  theme,
+  onToggleTheme,
+  watching = null,
+}: {
+  theme: Theme;
+  onToggleTheme: () => void;
+  /** Live mode: the name of the robot being watched. */
+  watching?: string | null;
+}) {
   return (
     <header className="flex items-center justify-between border-b border-sand px-6 py-4">
       <div className="flex items-center gap-3">
@@ -14,7 +23,7 @@ export default function Header({ theme, onToggleTheme }: { theme: Theme; onToggl
           </svg>
         </span>
         <h1 className="font-serif text-xl tracking-tight">
-          Robot Twin <span className="font-sans text-sm text-slate">· 4-axis arm</span>
+          Robot Twin <span className="font-sans text-sm text-slate">· 4-axis arm{watching ? ` · ${watching} (live)` : ""}</span>
         </h1>
       </div>
       <div className="flex items-center gap-4">
