@@ -235,6 +235,11 @@ back, keep dark mode across a reload, and an axe-core accessibility scan in both
 * **No GPU in CI**: Chromium renders WebGL in software (SwiftShader), so Babylon.js runs headless.
 * **Debugging**: a failing test keeps a trace (DOM snapshots, network, console, step by step), and CI
   uploads the HTML report as an artifact.
+* **Deploy** (see `docs/DEPLOY.md`): the web app on Vercel and the stream server on Render
+  (`render.yaml`). The server is also a tiny HTTP server: `GET /health` for the host's health check,
+  WebSocket upgrades on the same port. `ALLOWED_ORIGINS` limits which sites can open a socket, a
+  30 s ping drops dead connections (and keeps proxies from closing quiet ones), and `ws`/`tsx` are
+  normal dependencies because the server needs them at runtime.
 * **CI** (`.github/workflows/ci.yml`): one job runs lint, type check, unit tests and the build; a second
   runs the browser tests. A newer push cancels the older run.
 * Found while wiring this up: `pnpm server` is a built-in pnpm command that silently does nothing,

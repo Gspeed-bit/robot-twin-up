@@ -1,0 +1,19 @@
+# Render Blueprint for the WebSocket stream server (the Next.js app goes on Vercel).
+# In Render: New → Blueprint → pick this repo. Render reads this file and creates the service.
+# Render web services support WebSockets on the same URL, over wss:// automatically.
+services:
+  - type: web
+    name: robot-twin-stream
+    runtime: node
+    plan: free # sleeps after ~15 min without traffic; the first visitor wakes it in under a minute
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm stream
+    healthCheckPath: /health
+    autoDeploy: true # redeploy on every push to main
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CONTROL_TOKEN
+        generateValue: true # Render makes a random secret; copy it from the dashboard to take control
+      - key: ALLOWED_ORIGINS
+        sync: false # you'll be asked for it: your Vercel URL, e.g. https://robot-twin.vercel.app

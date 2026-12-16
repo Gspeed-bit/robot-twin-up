@@ -24,9 +24,18 @@
  * host's environment; without it a random token is generated and printed at start-up.
  * Messages are size-capped and rate-limited, and every command is clamped to the joint limits.
  *
- * Run: pnpm stream   (PORT defaults to 8080; hosts usually set it for you)
+ * Hosting: it is a plain HTTP server too, so the host's health check has something to hit
+ * (GET /health → 200), and the WebSocket upgrade happens on the same port.
+ * Environment:
+ *   PORT             set by the host (default 8080)
+ *   CONTROL_TOKEN    token for remote control (random if unset)
+ *   ALLOWED_ORIGINS  comma-separated web app origins allowed to connect, e.g.
+ *                    https://robot-twin.vercel.app (unset = any origin, fine locally)
+ *
+ * Run: pnpm stream
  */
 import { randomBytes, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { tokenMatches } from "./controller";
 import { Fleet } from "./fleet";
@@ -35,11 +44,34 @@ const PORT = Number(process.env.PORT ?? 8080);
 const HZ = 30; // frames per second: smooth to the eye, light on the network
 const TOKEN = process.env.CONTROL_TOKEN || randomBytes(4).toString("hex");
 const MAX_MESSAGES_PER_SECOND = 60; // more than enough for a slider drag
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
 
-const wss = new WebSocketServer({ port: PORT, maxPayload: 4 * 1024 }); // no reason for a big message
+// Plain HTTP: a health check for the host, and a friendly answer for anyone opening the URL
+const http = createServer((req, res) => {
+  if (req.url === "/health") {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true, robots: fleet.robots.size, clients: clients.size }));
+    return;
+  }
+  res.writeHead(200, { "content-type": "text/plain" });
+  res.end("Robot Twin stream server. Connect with a WebSocket client.\n");
+});
+
+const wss = new WebSocketServer({
+  server: http,
+  maxPayload: 4 * 1024, // no reason for a big message
+  // Browsers always send Origin. With an allow-list set, other websites can't open a socket
+  // from their visitors' browsers (the token still guards control either way).
+  verifyClient: ({ origin }: { origin?: string }) => ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin ?? ""),
+});
 const fleet = new Fleet(Date.now());
 /** Per connection: a random id (so a controller knows who owns it) and the robot it watches. */
 const clients = new Map<WebSocket, { id: string; robot: string }>();
+/** Heartbeat: answered our last ping? Dead connections (laptop closed, Wi-Fi gone) are dropped. */
+const alive = new Map<WebSocket, boolean>();
 
 const reply = (socket: WebSocket, event: "granted" | "denied" | "released", reason?: string) =>
   socket.send(JSON.stringify({ type: "control", event, ...(reason ? { reason } : {}) }));
@@ -48,6 +80,8 @@ wss.on("connection", (socket, req) => {
   const id = randomUUID();
   const client = { id, robot: fleet.defaultId };
   clients.set(socket, client);
+  alive.set(socket, true);
+  socket.on("pong", () => alive.set(socket, true));
   socket.send(JSON.stringify(fleet.summary())); // the overview straight away, not in up to 500 ms
   console.log(`client connected (${req.socket.remoteAddress}), ${wss.clients.size} total`);
 
@@ -98,6 +132,7 @@ wss.on("connection", (socket, req) => {
   socket.on("close", () => {
     if (fleet.get(client.robot)!.release(id)) console.log("controller disconnected, program resumes");
     clients.delete(socket);
+    alive.delete(socket);
     console.log(`client left, ${wss.clients.size} total`);
   });
 });
@@ -123,6 +158,19 @@ setInterval(() => {
   for (const socket of clients.keys()) if (socket.readyState === socket.OPEN) socket.send(summary);
 }, 500);
 
+// Heartbeat every 30 s. Also keeps hosting proxies from closing a quiet connection.
+setInterval(() => {
+  for (const socket of clients.keys()) {
+    if (!alive.get(socket)) {
+      socket.terminate(); // fires "close", which releases control and cleans up
+      continue;
+    }
+    alive.set(socket, false);
+    socket.ping();
+  }
+}, 30_000);
+
+http.listen(PORT);
 console.log(`WebSocket server on ws://localhost:${PORT} streaming ${fleet.robots.size} robots at ${HZ} Hz`);
 console.log(
   process.env.CONTROL_TOKEN

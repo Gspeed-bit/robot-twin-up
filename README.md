@@ -119,7 +119,8 @@ robot-twin/
 - [x] **Chart**: rolling 10 second buffer in Recharts
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
 - [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass, end-to-end tests + CI, two-way control, multiple robots
-- [ ] **Deploy**: web on Vercel, server on Render or Railway, set `NEXT_PUBLIC_WS_URL` to the `wss://` URL
+- [x] **Deploy setup**: `render.yaml` for the stream server, step-by-step guide in [docs/DEPLOY.md](docs/DEPLOY.md)
+- [ ] **Deploy**: follow docs/DEPLOY.md, then add the live link at the top
 - [ ] **README polish**: demo link, GIF, short "what I learned" section
 
 ## Stretch ideas
@@ -128,8 +129,11 @@ robot-twin/
 
 ## Deployment notes
 
+Step-by-step guide: **[docs/DEPLOY.md](docs/DEPLOY.md)** (web app on Vercel, stream server on Render via `render.yaml`).
+
 - Vercel serverless functions cannot keep a WebSocket open, so the server runs separately.
-- On Render or Railway, start the server with `pnpm stream`; the host provides `PORT`.
+- On Render or Railway, start the server with `pnpm stream`; the host provides `PORT`. `GET /health` answers 200 for the host's health check.
+- Set `ALLOWED_ORIGINS` on the server to your web app's URL so other sites can't open sockets to it.
 - In production use `wss://` (secure WebSocket), or browsers on an https page will block the connection.
 - Set `CONTROL_TOKEN` on the server host to allow remote control. Without it, `pnpm stream` prints a random token at start-up (fine locally, but it changes on every restart). Anyone can watch; only token holders can drive.
 - `NEXT_PUBLIC_WS_URL` is inlined at build time, so redeploy the web app after changing it.
