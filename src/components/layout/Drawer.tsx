@@ -41,7 +41,8 @@ export default function Drawer({ label, tabs, active, onChange, onClose, classNa
       className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-md border border-sand bg-surface/95 shadow-[0_12px_40px_-12px_rgba(20,20,19,0.25)] backdrop-blur-md ${className}`}
     >
       <div className="flex items-center gap-1 border-b border-sand px-2">
-        <div ref={list} role="tablist" aria-label={label} onKeyDown={onKey} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto">
+        {/* Tabs scroll sideways if the panel is ever too narrow, without showing a scrollbar */}
+        <div ref={list} role="tablist" aria-label={label} onKeyDown={onKey} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
           {tabs.map((t) => {
             const on = t.id === current.id;
             return (
@@ -61,7 +62,7 @@ export default function Drawer({ label, tabs, active, onChange, onClose, classNa
                 {t.label}
                 {t.badge}
                 {/* active indicator: a short clay bar on the drawer's edge */}
-                <span className={`absolute inset-x-2.5 -bottom-px h-0.5 ${on ? "bg-clay" : "bg-transparent"}`} />
+                <span className={`absolute inset-x-2.5 bottom-0 h-0.5 ${on ? "bg-clay" : "bg-transparent"}`} />
               </button>
             );
           })}
