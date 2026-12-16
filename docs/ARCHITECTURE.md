@@ -132,6 +132,15 @@ so it turns with the arm for free, plus two rings on the floor for where click t
 
 ## 6. Realtime and performance
 
+**Two-way control.** The server owns a `RobotController` (`server/controller.ts`), a plain class with no
+sockets, so it is unit-tested directly. Every tick it moves the arm toward a target at a capped
+speed: the built-in program's pose, or the pose a remote browser commanded. Only one browser can
+hold control (`take` with the token), only the owner's `command`s count, and control goes back to
+the program on `release`, disconnect, or 20 s without a command. Frames carry `controller` and, while
+someone drives, `cmd`, so every viewer sees who is driving and the commanded pose. In the browser,
+`useJointStream` exposes `take`, `command` and `release`; slider drags are throttled to ~30 commands
+per second with the last value always sent.
+
 * **Validation**: `parseFrame` rejects malformed messages and clamps angles, so bad data can't
   break the arm.
 * **Reconnect**: exponential back-off (1 s, 2 s, 4 s, up to 10 s). A server restart heals itself
@@ -226,8 +235,15 @@ back, keep dark mode across a reload, and an axe-core accessibility scan in both
 
 * **Why Babylon.js and not Three.js?** Babylon is a full engine with picking, outlines, shadows and
   a camera controller built in, and it's tree-shakeable with ES module imports.
-* **Why not send commands back to the server?** The twin mirrors the robot. Control would need auth
-  and safety interlocks, so it's left as future work.
+* **How is control secured?** Watching is open, driving needs `CONTROL_TOKEN`. The token is compared
+  with `timingSafeEqual` on SHA-256 hashes (no timing leak, equal-length buffers), sent once per
+  session (not with every command), kept in `sessionStorage`, and only travels over `wss://` in
+  production. Messages are capped at 4 KB and 60 per second, and commands are clamped to the joint
+  limits on the server, because the server must never trust the browser. A real cell would add
+  user accounts, an e-stop and safety-rated interlocks; the token is the honest minimum for a demo.
+* **Why does the arm lag my slider?** On purpose. `RobotController.step` moves each joint at most
+  120°/s toward its target, like a servo with a speed limit. That gap is what "commanded vs actual"
+  shows, and it's the number engineers watch on real robots (tracking error).
 * **What happens if the server sends garbage?** `parseFrame` returns `null` and the frame is
   ignored. Angles outside the limits are clamped.
 * **How would you connect a real robot?** Replace `motionAt` in `server/motion.ts` with readings from

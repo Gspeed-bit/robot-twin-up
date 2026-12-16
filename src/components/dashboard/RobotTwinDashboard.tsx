@@ -23,6 +23,7 @@ import JogPanel from "@/components/controls/JogPanel";
 import JointControls, { type Mode } from "@/components/controls/JointControls";
 import PickPlacePanel from "@/components/controls/PickPlacePanel";
 import PosesPanel from "@/components/controls/PosesPanel";
+import RemoteControlPanel from "@/components/controls/RemoteControlPanel";
 import RecorderPanel from "@/components/controls/RecorderPanel";
 import SceneToolbar from "@/components/scene/SceneToolbar";
 import CollisionBadge from "@/components/scene/CollisionBadge";
@@ -82,7 +83,8 @@ export default function RobotTwinDashboard() {
 
   // ── Where the pose comes from (see the priority list at the top) ────────────
   // The hook only opens a WebSocket while Live mode is on.
-  const { frame, status, rate, latency, connectedAt } = useJointStream(mode === "live");
+  const stream = useJointStream(mode === "live");
+  const { frame, status, rate, latency, connectedAt } = stream;
   const streamed = mode === "live" && frame ? pickJoints(frame) : null;
   const source = streamed ?? manual;
 
@@ -196,7 +198,26 @@ export default function RobotTwinDashboard() {
     log(`Imported ${file.name} (${(result.frames[result.frames.length - 1].t / 1000).toFixed(1)} s, press Play)`, "success");
   };
 
+  // ── Two-way control: in Live mode with control, sliders send commands ───────
+  // Sends are throttled to ~30 per second (the server also rate-limits), and the
+  // last value is always sent so the arm ends exactly where the slider stopped.
+  const pendingCmd = useRef<Partial<Joints>>({});
+  const cmdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sendCommand = (j: JointName, deg: number) => {
+    pendingCmd.current[j] = deg;
+    if (cmdTimer.current) return;
+    cmdTimer.current = setTimeout(() => {
+      stream.command(pendingCmd.current);
+      pendingCmd.current = {};
+      cmdTimer.current = null;
+    }, 33);
+  };
+
   const moveSlider = (j: JointName, deg: number) => {
+    if (mode === "live") {
+      if (stream.inControl) sendCommand(j, deg);
+      return;
+    }
     poses.cancel(); // touching a slider interrupts any animation (including pick & place)
     setManual((p) => ({ ...p, [j]: deg }));
   };
@@ -244,6 +265,25 @@ export default function RobotTwinDashboard() {
     }
     prevHits.current = hits;
   }, [collisions, log, raise]);
+
+  // Control replies from the server (only ever about this browser)
+  useEffect(() => {
+    const c = stream.control;
+    if (!c) return;
+    if (c.event === "granted") log("You took control of the streamed robot", "success");
+    else if (c.event === "denied") log(`Control refused: ${c.reason ?? "unknown reason"}`, "warn");
+    else log(`Control handed back to the program (${c.reason ?? "released"})`);
+  }, [stream.control, log]);
+
+  // Someone else taking or giving back control is worth a line too
+  // (our own take/release is already logged above, so only other people's changes count here)
+  const othersInControl = useRef(false);
+  useEffect(() => {
+    const others = stream.controller === "remote" && !stream.inControl;
+    if (others && !othersInControl.current) log("Another user took control of the robot");
+    if (!others && othersInControl.current && stream.controller === "program") log("The program is driving the robot again");
+    othersInControl.current = others;
+  }, [stream.controller, stream.inControl, log]);
 
   const prevRecState = useRef(rec.state);
   useEffect(() => {
@@ -329,6 +369,8 @@ export default function RobotTwinDashboard() {
 
         <aside className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <JointControls
+            commanded={mode === "live" ? stream.commanded : null}
+            controlling={mode === "live" && stream.inControl}
             mode={mode}
             onModeChange={changeMode}
             joints={joints}
@@ -338,6 +380,17 @@ export default function RobotTwinDashboard() {
             onSelect={select}
             override={override}
           />
+          {mode === "live" && (
+            <RemoteControlPanel
+              connected={status === "open"}
+              inControl={stream.inControl}
+              controller={stream.controller}
+              commanded={stream.commanded}
+              actual={joints}
+              onTake={stream.take}
+              onRelease={stream.release}
+            />
+          )}
           <JogPanel position={grasp} onJog={jog} disabled={rec.active || pick.busy} />
           <PickPlacePanel busy={pick.busy} inBox={pick.inBox} onRun={pick.run} onEmpty={pick.emptyBox} disabled={rec.active} />
           <PosesPanel

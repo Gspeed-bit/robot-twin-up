@@ -28,6 +28,7 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Collision warning**: if the upper arm, forearm or gripper overlaps the floor, the stand or the box, that part is outlined in red, a warning appears in the 3D view and the event log records it
 - **Reach envelope**: an "Envelope" toggle draws the arm's workspace: a shaded cross-section that turns with the base, and two rings on the floor marking where the gripper can reach
 - **Alarm history**: every limit hit, collision, unreachable target and stream drop is counted; a stacked bar chart shows the last 10 minutes per minute, with totals and the joint or part that raised the most
+- **Two-way control**: in Live mode, take control of the streamed robot with a token; the sliders then send commands to the server, which moves the arm like a real servo (max 120°/s per joint). Each slider shows the commanded angle with a marker for the actual one, plus the tracking error. One controller at a time, other viewers see who is driving, and control returns to the program after 20 s idle
 - **Poses**: Home, Ready, Pick, Place, Twist and Wave presets with eased motion, plus your own saved poses (kept in localStorage)
 - **Telemetry**: messages per second, mean latency, fingertip x/y/z from forward kinematics, and connection uptime
 - **Camera presets**: Iso, Front, Side and Top with smooth transitions, plus auto-rotate
@@ -60,7 +61,7 @@ pnpm stream   # WebSocket server on :8080 (not "pnpm server": that is a built-in
 pnpm dev      # Next.js on :3000
 ```
 
-Open http://localhost:3000, move the sliders, then switch to **Live**.
+Open http://localhost:3000, move the sliders, then switch to **Live**. To drive the streamed arm, paste the control token that `pnpm stream` prints into **Remote control** (or start it with `CONTROL_TOKEN=yourtoken pnpm stream`).
 
 | Script | What it does |
 | --- | --- |
@@ -116,7 +117,7 @@ robot-twin/
 - [x] **Live mode**: WebSocket server, `useJointStream`, Live/Manual toggle, status badge
 - [x] **Chart**: rolling 10 second buffer in Recharts
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
-- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass, end-to-end tests + CI
+- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass, end-to-end tests + CI, two-way control
 - [ ] **Deploy**: web on Vercel, server on Render or Railway, set `NEXT_PUBLIC_WS_URL` to the `wss://` URL
 - [ ] **README polish**: demo link, GIF, short "what I learned" section
 
@@ -129,6 +130,7 @@ robot-twin/
 - Vercel serverless functions cannot keep a WebSocket open, so the server runs separately.
 - On Render or Railway, start the server with `pnpm stream`; the host provides `PORT`.
 - In production use `wss://` (secure WebSocket), or browsers on an https page will block the connection.
+- Set `CONTROL_TOKEN` on the server host to allow remote control. Without it, `pnpm stream` prints a random token at start-up (fine locally, but it changes on every restart). Anyone can watch; only token holders can drive.
 - `NEXT_PUBLIC_WS_URL` is inlined at build time, so redeploy the web app after changing it.
 
 ## What I learned

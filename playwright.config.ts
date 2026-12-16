@@ -42,6 +42,7 @@ export default defineConfig({
     {
       command: "pnpm stream",
       port: 8080,
+      env: { CONTROL_TOKEN: "e2e-token" }, // a known token so the tests can take control
       reuseExistingServer: !CI,
     },
     {
