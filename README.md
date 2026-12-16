@@ -23,12 +23,14 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Joint limit arcs**: each joint's allowed range drawn around it, turning clay within 10° of a limit
 - **Rotating gripper**: a fourth joint rolls the gripper about the forearm axis (±180°), streamed live like the others; three-joint streams still work (wrist defaults to 0)
 - **Pick & place**: the arm uses inverse kinematics to reach a block on a stand, closes the gripper, carries it and drops it into a box (blocks stack up, up to 12)
+- **Click to reach**: turn it on in the 3D toolbar and click the floor or stand; the arm solves inverse kinematics for that point and moves there (a green marker if it can, a clay one if it's out of reach)
+- **Cartesian jog**: X, Y and Z buttons move the gripper in a straight line by 0.1, 0.25 or 0.5, like the jog keys on a real teach pendant; moves that leave the reach or hit the floor are refused
 - **Poses**: Home, Ready, Pick, Place, Twist and Wave presets with eased motion, plus your own saved poses (kept in localStorage)
 - **Telemetry**: messages per second, mean latency, fingertip x/y/z from forward kinematics, and connection uptime
 - **Camera presets**: Iso, Front, Side and Top with smooth transitions, plus auto-rotate
 - **Dark mode**: header toggle; follows the system setting until you choose, remembers your choice, and the chart and 3D scene switch too (no flash on load)
 - **Event log**: connections, mode switches, limit warnings, poses and recordings, with timestamps
-- Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
+- Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, straight-line jog paths, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
 
 ## Tech stack
 
@@ -104,14 +106,13 @@ robot-twin/
 - [x] **Live mode**: WebSocket server, `useJointStream`, Live/Manual toggle, status badge
 - [x] **Chart**: rolling 10 second buffer in Recharts
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
-- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log
+- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog
 - [ ] **Deploy**: web on Vercel, server on Render or Railway, set `NEXT_PUBLIC_WS_URL` to the `wss://` URL
 - [ ] **README polish**: demo link, GIF, short "what I learned" section
 
 ## Stretch ideas
 
 - Export and import recordings as JSON
-- Inverse kinematics: drag a target and let the arm reach it
 - Swap the primitives for a free glTF robot model
 
 ## Deployment notes

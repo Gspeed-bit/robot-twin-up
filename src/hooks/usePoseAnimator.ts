@@ -9,9 +9,14 @@ import type { Joints } from "@/lib/robot/joints";
 
 /**
  * Smoothly animates a pose through a list of steps, writing each frame with `apply`.
- * `animate` returns a promise that resolves true when the move finishes, or false if it was
+ * Each step is eased by default (slow-fast-slow). Pass `ease = linear` for a path of many
+ * small steps, such as a Cartesian jog, so the arm moves at a steady speed instead of
+ * stuttering at every step. `animate` returns a promise that resolves true when the move finishes, or false if it was
  * cancelled or replaced by another move, so moves can be chained with `await`.
  */
+/** No easing: constant speed. */
+export const linear = (t: number) => t;
+
 export function usePoseAnimator(current: Joints, apply: (j: Joints) => void, stepMs = 900) {
   const latest = useRef(current);
   useEffect(() => {
@@ -33,7 +38,7 @@ export function usePoseAnimator(current: Joints, apply: (j: Joints) => void, ste
   }, [stop]);
 
   const animate = useCallback(
-    (name: string, steps: Joints[], ms = stepMs) =>
+    (name: string, steps: Joints[], ms = stepMs, ease: (t: number) => number = easeInOut) =>
       new Promise<boolean>((resolve) => {
         stop(false); // a new move replaces the running one
         if (steps.length === 0) return resolve(true);
@@ -44,7 +49,7 @@ export function usePoseAnimator(current: Joints, apply: (j: Joints) => void, ste
         let start = performance.now();
         const tick = (now: number) => {
           const t = Math.min(1, (now - start) / ms);
-          apply(lerpPose(from, steps[i], easeInOut(t)));
+          apply(lerpPose(from, steps[i], ease(t)));
           if (t < 1) {
             raf.current = requestAnimationFrame(tick);
           } else if (++i < steps.length) {

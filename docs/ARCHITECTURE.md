@@ -89,6 +89,7 @@ plinth ─ base (Y) ─ shoulder (Z) ─ elbow (Z) ─ wristMount ─ wrist (Y, 
 | --- | --- | --- |
 | `tipPosition` | Where's the gripper for these angles? (forward kinematics) | `lib/robot/kinematics.ts` |
 | `solveReach` | What angles reach this point? (inverse kinematics) | `lib/robot/ik.ts` |
+| `cartesianPath` | Which poses move the gripper in a straight line? (IK at each small step) | `lib/robot/jog.ts` |
 | `sampleAt` | What was the pose at time t in a recording? (binary search + lerp) | `lib/robot/kinematics.ts` |
 | `easeInOut` | How do we make moves start and stop gently? | `lib/robot/kinematics.ts` |
 
@@ -100,6 +101,17 @@ target. The shoulder aims the first link so the second one lands on the target. 
 **How do we know it's right?** Forward kinematics was checked against Babylon's own world matrices
 (200 random poses, error < 1e-6). The IK tests feed the answer back into forward kinematics and check
 it lands on the target.
+
+**Cartesian jog in one paragraph.** Moving one joint traces an arc. To move the gripper in a straight
+line, every joint has to change together. `cartesianPath` cuts the line into 12 small steps and solves
+IK at each one. The animator then plays those poses at a constant speed (linear easing, not ease-in-out,
+or the arm would stutter at every step). If any step has no solution, the whole move is refused, so the
+arm never stops halfway. Directly above the base any base angle works, so the base keeps its old angle
+instead of spinning.
+
+**Click to reach** is the same IK, aimed a little above the clicked point (`REACH_HOVER`) so the gripper
+hovers instead of hitting the surface. The floor and the stand carry `metadata.surface`, so the click
+handler knows a surface was hit and not the arm.
 
 ## 6. Realtime and performance
 

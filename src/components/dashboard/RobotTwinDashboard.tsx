@@ -19,6 +19,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Header from "@/components/dashboard/Header";
+import JogPanel from "@/components/controls/JogPanel";
 import JointControls, { type Mode } from "@/components/controls/JointControls";
 import PickPlacePanel from "@/components/controls/PickPlacePanel";
 import PosesPanel from "@/components/controls/PosesPanel";
@@ -33,7 +34,7 @@ import { useEventLog } from "@/hooks/useEventLog";
 import { useJointHistory } from "@/hooks/useJointHistory";
 import { useJointStream } from "@/hooks/useJointStream";
 import { usePickAndPlace } from "@/hooks/usePickAndPlace";
-import { usePoseAnimator } from "@/hooks/usePoseAnimator";
+import { linear, usePoseAnimator } from "@/hooks/usePoseAnimator";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useSavedPoses } from "@/hooks/useSavedPoses";
 import { useTheme } from "@/hooks/useTheme";
@@ -41,6 +42,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { LIMITS, READY, pickJoints, type JointName, type Joints } from "@/lib/robot/joints";
 import { nearLimitJoints, tipPosition, type Vec3 } from "@/lib/robot/kinematics";
 import { REACH_HOVER, solveReach } from "@/lib/robot/ik";
+import { axisDelta, cartesianPath, graspPosition, poseGap, type Axis } from "@/lib/robot/jog";
 import type { CameraView } from "@/lib/scene/cameraViews";
 
 /*
@@ -82,6 +84,7 @@ export default function RobotTwinDashboard() {
   // Derived data
   const history = useJointHistory(joints); // rolling 10 s for the chart
   const tip = useMemo(() => tipPosition(joints), [joints]); // forward kinematics for telemetry
+  const grasp = useMemo(() => graspPosition(joints), [joints]); // the point the jog panel moves
 
   // ── Behaviours that drive the manual pose ──────────────────────────────────
   const poses = usePoseAnimator(joints, setManual);
@@ -143,6 +146,25 @@ export default function RobotTwinDashboard() {
     takeControl();
     poses.animate("Reach target", [pose], 1000);
     log(`Reaching for ${where}`);
+  };
+
+  /**
+   * Cartesian jog: a straight-line move of the gripper along one world axis.
+   * cartesianPath returns one IK pose per small step; playing them at constant
+   * speed (linear easing) makes the gripper trace the line instead of an arc.
+   * IK always picks the "elbow up" shape. If the arm is in a different shape
+   * (e.g. after moving sliders), it first eases into that shape, then jogs.
+   */
+  const jog = async (axis: Axis, dir: 1 | -1, size: number) => {
+    if (pick.busy) return;
+    const path = cartesianPath(joints, axisDelta(axis, dir, size));
+    if (!path) {
+      log(`Can't jog ${axis.toUpperCase()}${dir > 0 ? "+" : "−"} ${size}: out of reach, past a limit or into the floor`, "warn");
+      return;
+    }
+    takeControl();
+    if (poseGap(joints, path[0]) > 5 && !(await poses.animate("Jog", [path[0]], 600))) return;
+    poses.animate("Jog", path, 50, linear);
   };
 
   const moveSlider = (j: JointName, deg: number) => {
@@ -266,6 +288,7 @@ export default function RobotTwinDashboard() {
             onSelect={select}
             override={override}
           />
+          <JogPanel position={grasp} onJog={jog} disabled={rec.active || pick.busy} />
           <PickPlacePanel busy={pick.busy} inBox={pick.inBox} onRun={pick.run} onEmpty={pick.emptyBox} disabled={rec.active} />
           <PosesPanel
             running={poses.running}
