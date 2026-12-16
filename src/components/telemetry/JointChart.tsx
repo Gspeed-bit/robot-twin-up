@@ -1,9 +1,15 @@
 "use client";
 
+/**
+ * Line chart of every joint over the last 10 seconds (Recharts).
+ * The x-axis is "seconds ago" (−10 … 0), so the newest data is always on the right.
+ * Animation is turned off: with data arriving 10×/s, tweening would only add lag.
+ * When a joint is selected, the other lines fade so it stands out.
+ */
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { JOINT_COLORS, JOINT_NAMES, type Frame, type JointName } from "@/lib/joints";
+import { JOINT_COLORS, JOINT_NAMES, type Frame, type JointName } from "@/lib/robot/joints";
 import { THEME_COLORS } from "@/lib/theme";
-import type { Theme } from "@/hooks/useTheme";
+import type { Theme } from "@/lib/theme";
 
 export default function JointChart({
   data,
@@ -22,7 +28,7 @@ export default function JointChart({
   const rows = data.map((f) => ({ ...f, x: (f.t - now) / 1000 }));
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-sand bg-surface/70 p-5 shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
+    <section className="flex h-full min-h-0 flex-col rounded-sm border border-sand bg-surface/70 p-5 shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
       <h2 className="mb-3 font-serif text-lg">
         Joint angles <span className="font-sans text-sm text-slate">· last {windowMs / 1000} s</span>
       </h2>
@@ -41,7 +47,7 @@ export default function JointChart({
             />
             <YAxis domain={[-180, 180]} ticks={[-180, -90, 0, 90, 180]} stroke={c.axis} tick={{ fill: c.text }} fontSize={11} unit="°" />
             <Tooltip
-              contentStyle={{ background: c.surface, border: `1px solid ${c.grid}`, borderRadius: 10, fontSize: 12, color: c.ink }}
+              contentStyle={{ background: c.surface, border: `1px solid ${c.grid}`, borderRadius: 2, fontSize: 12, color: c.ink }}
               labelFormatter={(v) => `${Number(v).toFixed(1)} s`}
               formatter={(v) => `${Number(v).toFixed(1)}°`}
             />

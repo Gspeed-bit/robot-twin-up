@@ -1,3 +1,8 @@
+/**
+ * Kinematics and motion helpers: forward kinematics (angles → gripper position),
+ * interpolation and easing for smooth moves, recording lookup, and limit checks.
+ * Pure functions with no React or Babylon, so they are easy to unit-test.
+ */
 import { JOINT_NAMES, LIMITS, pickJoints, toRad, type Frame, type JointName, type Joints } from "./joints";
 
 /** Arm geometry in scene units, matching RobotScene. */

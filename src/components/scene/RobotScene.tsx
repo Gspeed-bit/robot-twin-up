@@ -1,0 +1,170 @@
+"use client";
+
+/**
+ * RobotScene: the React wrapper around the Babylon.js 3D scene.
+ *
+ * Pattern: React and Babylon each do what they are good at.
+ *  - The scene is built ONCE, in a mount effect, and disposed on unmount.
+ *    (React never re-creates meshes; that would be slow and flicker.)
+ *  - Props flow in through small effects that only change what changed:
+ *    joint angles → 4 rotations, theme → colours, blocks → block meshes.
+ *  - Things that animate every frame (camera moves, gripper fingers, falling blocks)
+ *    run in Babylon's render loop and read the latest props from a ref, so React
+ *    doesn't need to re-render 60 times a second.
+ *
+ * All the actual 3D construction lives in src/lib/scene/*, plain functions with no React.
+ */
+
+import { useEffect, useRef } from "react";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { Scene } from "@babylonjs/core/scene";
+import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
+import "@babylonjs/core/Culling/ray"; // side-effect import: enables click picking
+
+import { applyEnvironmentTheme, createEnvironment, stepCamera, type CameraTarget, type Environment } from "@/lib/scene/environment";
+import { applyPose, buildArm, highlightJoint, type ArmRig } from "@/lib/scene/buildArm";
+import { buildLimitArcs, updateLimitArcs, type LimitArcs } from "@/lib/scene/limitArcs";
+import { buildWorkcell } from "@/lib/scene/buildWorkcell";
+import { BlockSimulator } from "@/lib/scene/blockSimulator";
+import { createArmMaterials } from "@/lib/scene/materials";
+import { CAMERA_VIEWS, type CameraView } from "@/lib/scene/cameraViews";
+import { THEME_COLORS, type Theme } from "@/lib/theme";
+import type { JointName, Joints } from "@/lib/robot/joints";
+import type { BlockState } from "@/lib/robot/workcell";
+
+type Props = {
+  joints: Joints;
+  selected: JointName | null;
+  onSelect: (joint: JointName | null) => void;
+  /** Camera preset; `n` changes on every click so the same view can be re-applied. */
+  view: { name: CameraView; n: number };
+  autoRotate: boolean;
+  showLimits: boolean;
+  theme: Theme;
+  /** Gripper target: 0 open, 1 closed. */
+  grip: number;
+  blocks: BlockState[];
+};
+
+/** Handles to the parts of the scene the update effects need. */
+type SceneHandles = {
+  scene: Scene;
+  env: Environment;
+  rig: ArmRig;
+  arcs: LimitArcs;
+  blocks: BlockSimulator;
+};
+
+export default function RobotScene(props: Props) {
+  const { joints, selected, view, showLimits, theme, blocks } = props;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const handles = useRef<SceneHandles | null>(null);
+  const cameraTarget = useRef<CameraTarget | null>(null);
+
+  // The render loop and pointer handlers are created once, so they read props from here
+  const latest = useRef(props);
+  useEffect(() => {
+    latest.current = props;
+  });
+
+  // ── Build the scene once ──────────────────────────────────────────────────
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
+    const scene = new Scene(engine);
+
+    const env = createEnvironment(scene, canvas);
+    const mats = createArmMaterials(scene);
+    const rig = buildArm(scene, mats, env.shadows);
+    const arcs = buildLimitArcs(scene, rig);
+    buildWorkcell(scene, mats, env.shadows);
+    const blockSim = new BlockSimulator(scene, env.shadows, rig.wrist);
+    handles.current = { scene, env, rig, arcs, blocks: blockSim };
+
+    // Apply the initial props
+    const p = latest.current;
+    applyEnvironmentTheme(scene, env, p.theme);
+    applyPose(rig, p.joints);
+    highlightJoint(rig, p.selected);
+    updateLimitArcs(arcs, p.joints, p.selected, p.showLimits, THEME_COLORS[p.theme].arc);
+    blockSim.sync(p.blocks);
+
+    // Click a joint to select it; click empty space to clear. Hovering a joint shows a pointer cursor.
+    scene.onPointerObservable.add((info) => {
+      if (info.type === PointerEventTypes.POINTERTAP) {
+        // A "tap" is a click without a drag, so orbiting the camera doesn't change the selection
+        const joint = (info.pickInfo?.pickedMesh?.metadata?.joint ?? null) as JointName | null;
+        latest.current.onSelect(joint);
+      } else if (info.type === PointerEventTypes.POINTERMOVE) {
+        const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => !!m.metadata?.joint);
+        canvas.style.cursor = hit?.hit ? "pointer" : "grab";
+      }
+    });
+
+    // Per-frame animation. getDeltaTime() makes speeds independent of the frame rate.
+    let gripNow = p.grip;
+    scene.onBeforeRenderObservable.add(() => {
+      const dt = engine.getDeltaTime() / 1000;
+      cameraTarget.current = stepCamera(env.camera, cameraTarget.current, latest.current.autoRotate, dt);
+
+      // Fingers ease toward open/closed instead of snapping
+      const g = latest.current.grip;
+      if (Math.abs(g - gripNow) > 1e-3) {
+        gripNow += (g - gripNow) * (1 - Math.exp(-dt * 12));
+        rig.setGrip(gripNow);
+      }
+
+      blockSim.step(dt);
+    });
+
+    engine.runRenderLoop(() => scene.render());
+
+    // Keep the canvas sharp when its container resizes (window resize or layout change)
+    const ro = new ResizeObserver(() => engine.resize());
+    ro.observe(canvas);
+
+    // Grabbing the camera cancels a preset-view animation in progress
+    const cancelCameraMove = () => (cameraTarget.current = null);
+    canvas.addEventListener("pointerdown", cancelCameraMove);
+    canvas.addEventListener("wheel", cancelCameraMove, { passive: true });
+
+    return () => {
+      ro.disconnect();
+      canvas.removeEventListener("pointerdown", cancelCameraMove);
+      canvas.removeEventListener("wheel", cancelCameraMove);
+      blockSim.dispose();
+      handles.current = null;
+      // Disposing the engine frees the WebGL context. Important under React Strict Mode,
+      // which mounts effects twice in development.
+      engine.dispose();
+    };
+  }, []);
+
+  // ── Small effects: push prop changes into the scene ───────────────────────
+
+  useEffect(() => {
+    const h = handles.current;
+    if (!h) return;
+    applyPose(h.rig, joints);
+    highlightJoint(h.rig, selected);
+    updateLimitArcs(h.arcs, joints, selected, showLimits, THEME_COLORS[theme].arc);
+  }, [joints, selected, showLimits, theme]);
+
+  useEffect(() => {
+    const h = handles.current;
+    if (h) applyEnvironmentTheme(h.scene, h.env, theme);
+  }, [theme]);
+
+  useEffect(() => {
+    handles.current?.blocks.sync(blocks);
+  }, [blocks]);
+
+  useEffect(() => {
+    if (view.n === 0) return; // the initial view is set when the camera is created
+    const v = CAMERA_VIEWS[view.name];
+    cameraTarget.current = { alpha: v.alpha, beta: v.beta, radius: v.radius };
+  }, [view]);
+
+  // touch-none stops the browser scrolling the page while you orbit on a touch screen
+  return <canvas ref={canvasRef} className="block h-full w-full cursor-grab outline-none touch-none" />;
+}

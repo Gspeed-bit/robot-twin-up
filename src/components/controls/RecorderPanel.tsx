@@ -1,7 +1,13 @@
 "use client";
 
+/**
+ * Record & replay panel: record button, play/pause, scrubber, speed and loop.
+ * All the logic lives in useRecorder; this component only renders it.
+ */
 import { MAX_RECORD_MS, type Recorder } from "@/hooks/useRecorder";
-import { Button, Panel, fmtTime } from "./ui";
+import { Button } from "@/components/ui/Button";
+import { Panel } from "@/components/ui/Panel";
+import { fmtTime } from "@/lib/format";
 
 const SPEEDS = [0.5, 1, 2];
 
@@ -72,12 +78,12 @@ export default function RecorderPanel({ rec }: { rec: Recorder }) {
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 text-sm">
-            <div className="inline-flex rounded-lg bg-cream p-0.5">
+            <div className="inline-flex rounded-sm bg-cream p-0.5">
               {SPEEDS.map((s) => (
                 <button
                   key={s}
                   onClick={() => rec.setSpeed(s)}
-                  className={`rounded-md px-2.5 py-1 font-mono text-xs ${rec.speed === s ? "bg-surface text-ink shadow-sm" : "text-slate"}`}
+                  className={`rounded-sm px-2.5 py-1 font-mono text-xs ${rec.speed === s ? "bg-surface text-ink shadow-sm" : "text-slate"}`}
                 >
                   {s}×
                 </button>

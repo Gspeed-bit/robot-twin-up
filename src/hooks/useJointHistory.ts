@@ -1,6 +1,14 @@
 "use client";
+
+/**
+ * Rolling 10-second history of joint angles for the chart.
+ *
+ * Performance note: samples are pushed into a ref at 30 Hz (no re-render), and the
+ * ref is copied into React state only every 100 ms. The chart therefore re-renders
+ * 10 times a second instead of 30, which keeps Recharts smooth.
+ */
 import { useEffect, useRef, useState } from "react";
-import { pushFrame, type Frame, type Joints } from "@/lib/joints";
+import { pushFrame, type Frame, type Joints } from "@/lib/robot/joints";
 
 /**
  * Samples the current pose at 30 Hz into a rolling 10 s buffer kept in a ref,

@@ -1,0 +1,255 @@
+"use client";
+
+/**
+ * RobotTwinDashboard: the whole interactive app.
+ *
+ * This is the one place where state is "owned". Everything below it is either a
+ * presentational component (receives props, calls callbacks) or a hook that
+ * encapsulates one behaviour. The data flow is one-directional:
+ *
+ *   pose source ──► joints ──► 3D scene, sliders, chart, telemetry
+ *
+ * The pose comes from exactly one source at a time, in this priority order:
+ *   1. replay      (a recording is playing or being scrubbed)
+ *   2. live stream (Live mode, frames arriving over the WebSocket)
+ *   3. manual      (sliders, preset poses, pick & place, all write `manual`)
+ */
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import Header from "@/components/dashboard/Header";
+import JointControls, { type Mode } from "@/components/controls/JointControls";
+import PickPlacePanel from "@/components/controls/PickPlacePanel";
+import PosesPanel from "@/components/controls/PosesPanel";
+import RecorderPanel from "@/components/controls/RecorderPanel";
+import SceneToolbar from "@/components/scene/SceneToolbar";
+import SelectedJointBadge from "@/components/scene/SelectedJointBadge";
+import EventLog from "@/components/telemetry/EventLog";
+import JointChart from "@/components/telemetry/JointChart";
+import TelemetryCards from "@/components/telemetry/TelemetryCards";
+
+import { useEventLog } from "@/hooks/useEventLog";
+import { useJointHistory } from "@/hooks/useJointHistory";
+import { useJointStream } from "@/hooks/useJointStream";
+import { usePickAndPlace } from "@/hooks/usePickAndPlace";
+import { usePoseAnimator } from "@/hooks/usePoseAnimator";
+import { useRecorder } from "@/hooks/useRecorder";
+import { useSavedPoses } from "@/hooks/useSavedPoses";
+import { useTheme } from "@/hooks/useTheme";
+
+import { LIMITS, READY, pickJoints, type JointName, type Joints } from "@/lib/robot/joints";
+import { nearLimitJoints, tipPosition } from "@/lib/robot/kinematics";
+import type { CameraView } from "@/lib/scene/cameraViews";
+
+/*
+ * Babylon.js touches `window` and WebGL, which don't exist on the server.
+ * next/dynamic with ssr: false loads the scene in the browser only, in its own
+ * JS chunk, and shows the fallback while it downloads.
+ */
+const RobotScene = dynamic(() => import("@/components/scene/RobotScene"), {
+  ssr: false,
+  loading: () => <div className="grid h-full place-items-center text-sm text-stone">Loading 3D scene…</div>,
+});
+
+const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+export default function RobotTwinDashboard() {
+  // ── UI state ────────────────────────────────────────────────────────────────
+  const [mode, setMode] = useState<Mode>("manual");
+  const [manual, setManual] = useState<Joints>(READY); // the pose sliders and animations write to
+  const [selected, setSelected] = useState<JointName | null>(null); // joint highlighted by clicking
+  // `n` increments on every click so choosing the same view twice re-applies it
+  const [view, setView] = useState<{ name: CameraView; n: number }>({ name: "iso", n: 0 });
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [showLimits, setShowLimits] = useState(true);
+
+  const { entries, log, clear: clearLog } = useEventLog();
+  const { theme, toggle: toggleTheme } = useTheme();
+
+  // ── Where the pose comes from (see the priority list at the top) ────────────
+  // The hook only opens a WebSocket while Live mode is on.
+  const { frame, status, rate, latency, connectedAt } = useJointStream(mode === "live");
+  const streamed = mode === "live" && frame ? pickJoints(frame) : null;
+  const source = streamed ?? manual;
+
+  const rec = useRecorder(source); // records `source`, so replays never record themselves
+  const joints = rec.pose ?? source; // the single pose everything renders
+
+  // Derived data
+  const history = useJointHistory(joints); // rolling 10 s for the chart
+  const tip = useMemo(() => tipPosition(joints), [joints]); // forward kinematics for telemetry
+
+  // ── Behaviours that drive the manual pose ──────────────────────────────────
+  const poses = usePoseAnimator(joints, setManual);
+  const saved = useSavedPoses();
+
+  /** Called before any scripted move: leaves Live mode and stops a replay, so the move is visible. */
+  const takeControl = useCallback(() => {
+    if (mode === "live") {
+      setManual(joints); // continue from where the stream left the arm
+      setMode("manual");
+      log("Switched to Manual mode");
+    }
+    if (rec.active) rec.exit();
+  }, [mode, joints, log, rec]);
+
+  const pick = usePickAndPlace({ animate: poses.animate, takeControl, log });
+
+  // ── Event handlers ──────────────────────────────────────────────────────────
+  const changeMode = (m: Mode) => {
+    if (m === mode) return;
+    if (m === "manual") setManual(joints); // keep the arm where the stream left it
+    poses.cancel();
+    setMode(m);
+    log(`Switched to ${capitalize(m)} mode`);
+  };
+
+  const runPose = useCallback(
+    (name: string, steps: Joints[]) => {
+      takeControl();
+      poses.animate(name, steps);
+      log(`Moving to ${name}`);
+    },
+    [takeControl, poses, log],
+  );
+
+  const select = useCallback(
+    (j: JointName | null) => {
+      if (j && j !== selected) log(`Inspecting ${j}`);
+      setSelected(j);
+    },
+    [selected, log],
+  );
+
+  const moveSlider = (j: JointName, deg: number) => {
+    poses.cancel(); // touching a slider interrupts any animation (including pick & place)
+    setManual((p) => ({ ...p, [j]: deg }));
+  };
+
+  // ── Event log: things that happen without a click ───────────────────────────
+  // Each effect compares with the previous value (kept in a ref) so it logs
+  // transitions only, not every render.
+
+  const prevStatus = useRef(status);
+  useEffect(() => {
+    const was = prevStatus.current;
+    if (was === status) return;
+    prevStatus.current = status;
+    if (mode !== "live") return;
+    if (status === "open") log("Connected to the joint stream", "success");
+    else if (status === "connecting" && was === "closed") log("Connecting to the joint stream…");
+    else if (status === "closed" && was === "open") log("Stream disconnected, retrying", "warn");
+  }, [status, mode, log]);
+
+  const prevNear = useRef<JointName[]>([]);
+  useEffect(() => {
+    const near = nearLimitJoints(joints); // joints within 10° of a limit
+    for (const j of near) {
+      if (!prevNear.current.includes(j)) {
+        const [min, max] = LIMITS[j];
+        const edge = joints[j] > 0 ? max : min;
+        log(`${capitalize(j)} near its ${edge}° limit (${joints[j].toFixed(0)}°)`, "warn");
+      }
+    }
+    prevNear.current = near;
+  }, [joints, log]);
+
+  const prevRecState = useRef(rec.state);
+  useEffect(() => {
+    if (prevRecState.current !== rec.state && rec.state === "recording") log("Recording started");
+    prevRecState.current = rec.state;
+  }, [rec.state, log]);
+
+  useEffect(() => {
+    // `frames` is replaced once, when a recording finishes
+    if (rec.frames.length > 1) log(`Recorded ${(rec.duration / 1000).toFixed(1)} s (${rec.frames.length} frames)`, "success");
+  }, [rec.frames, rec.duration, log]);
+
+  const prevPlaying = useRef(rec.playing);
+  useEffect(() => {
+    if (!prevPlaying.current && rec.playing) log(`Replaying at ${rec.speed}×`);
+    prevPlaying.current = rec.playing;
+  }, [rec.playing, rec.speed, log]);
+
+  // Badge on the Joints panel when something other than the user drives the arm
+  const override = rec.active ? "Replaying" : poses.running ? `Moving to ${poses.running}` : null;
+
+  // ── Layout ─────────────────────────────────────────────────────────────────
+  // Desktop: scene + telemetry + chart on the left, controls on the right.
+  // Mobile: everything stacks in one column.
+  return (
+    <main className="flex min-h-screen flex-col bg-ivory text-ink lg:h-screen">
+      <Header theme={theme} onToggleTheme={toggleTheme} />
+
+      <div className="grid flex-1 gap-5 p-5 lg:min-h-0 lg:grid-cols-[1fr_380px]">
+        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
+          <div className="relative h-[55vh] overflow-hidden rounded-sm border border-sand bg-ivory lg:h-auto lg:min-h-0 lg:flex-1">
+            <RobotScene
+              joints={joints}
+              selected={selected}
+              onSelect={select}
+              view={view}
+              autoRotate={autoRotate}
+              showLimits={showLimits}
+              theme={theme}
+              grip={pick.grip}
+              blocks={pick.blocks}
+            />
+            {/* Overlays: pointer-events-none on the wrapper lets drags reach the canvas */}
+            <div className="pointer-events-none absolute inset-x-3 top-3 flex justify-end">
+              <SceneToolbar
+                onView={(v) => setView((p) => ({ name: v, n: p.n + 1 }))}
+                autoRotate={autoRotate}
+                onAutoRotate={setAutoRotate}
+                showLimits={showLimits}
+                onShowLimits={setShowLimits}
+              />
+            </div>
+            {selected && <SelectedJointBadge joint={selected} angle={joints[selected]} onClear={() => setSelected(null)} />}
+          </div>
+
+          <TelemetryCards
+            live={mode === "live"}
+            connected={status === "open"}
+            rate={rate}
+            latencyMs={latency}
+            tip={tip}
+            connectedAt={mode === "live" ? connectedAt : null}
+          />
+
+          <div className="h-64 shrink-0 lg:h-60">
+            <JointChart data={history} selected={selected} theme={theme} />
+          </div>
+        </div>
+
+        <aside className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+          <JointControls
+            mode={mode}
+            onModeChange={changeMode}
+            joints={joints}
+            onJointChange={moveSlider}
+            status={status}
+            selected={selected}
+            onSelect={select}
+            override={override}
+          />
+          <PickPlacePanel busy={pick.busy} inBox={pick.inBox} onRun={pick.run} onEmpty={pick.emptyBox} disabled={rec.active} />
+          <PosesPanel
+            running={poses.running}
+            onRun={runPose}
+            saved={saved.poses}
+            onSave={(name) => {
+              saved.save(name, joints);
+              log(`Saved pose “${name}”`, "success");
+            }}
+            onDelete={saved.remove}
+            disabled={rec.active}
+          />
+          <RecorderPanel rec={rec} />
+          <EventLog entries={entries} onClear={clearLog} />
+        </aside>
+      </div>
+    </main>
+  );
+}

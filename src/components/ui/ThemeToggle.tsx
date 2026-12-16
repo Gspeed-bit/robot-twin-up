@@ -1,6 +1,9 @@
 "use client";
 
-import type { Theme } from "@/hooks/useTheme";
+/**
+ * Sun/moon button that switches between light and dark mode.
+ */
+import type { Theme } from "@/lib/theme";
 
 export default function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }) {
   const dark = theme === "dark";
@@ -9,7 +12,7 @@ export default function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggl
       onClick={onToggle}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
       title={dark ? "Light mode" : "Dark mode"}
-      className="grid h-9 w-9 place-items-center rounded-lg text-slate ring-1 ring-sand transition hover:bg-cream hover:text-ink"
+      className="grid h-9 w-9 place-items-center rounded-sm text-slate ring-1 ring-sand transition hover:bg-cream hover:text-ink"
     >
       {dark ? (
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

@@ -22,12 +22,13 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Click to inspect**: click a joint in the 3D view (or its name) to outline it in clay, highlight its slider and chart line, and show its angle and range
 - **Joint limit arcs**: each joint's allowed range drawn around it, turning clay within 10° of a limit
 - **Rotating gripper**: a fourth joint rolls the gripper about the forearm axis (±180°), streamed live like the others; three-joint streams still work (wrist defaults to 0)
+- **Pick & place**: the arm uses inverse kinematics to reach a block on a stand, closes the gripper, carries it and drops it into a box (blocks stack up, up to 12)
 - **Poses**: Home, Ready, Pick, Place, Twist and Wave presets with eased motion, plus your own saved poses (kept in localStorage)
 - **Telemetry**: messages per second, mean latency, fingertip x/y/z from forward kinematics, and connection uptime
 - **Camera presets**: Iso, Front, Side and Top with smooth transitions, plus auto-rotate
 - **Dark mode**: header toggle; follows the system setting until you choose, remembers your choice, and the chart and 3D scene switch too (no flash on load)
 - **Event log**: connections, mode switches, limit warnings, poses and recordings, with timestamps
-- Unit tests for the joint maths, kinematics and interpolation with Vitest (forward kinematics cross-checked against Babylon's own scene graph)
+- Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
 
 ## Tech stack
 
@@ -67,34 +68,23 @@ Open http://localhost:3000, move the sliders, then switch to **Live**.
 ```
 robot-twin/
 ├─ server/
-│  └─ index.ts               # WebSocket server streaming joint angles at 30 Hz
+│  ├─ index.ts               # WebSocket server, broadcasts at 30 Hz
+│  └─ motion.ts              # Simulated robot motion (swap for real hardware)
 ├─ src/
-│  ├─ app/
-│  │  └─ page.tsx            # Layout: scene + controls + chart, Live/Manual state
+│  ├─ app/                   # Next.js App Router: layout, page, global CSS
 │  ├─ components/
-│  │  ├─ RobotScene.tsx      # Babylon.js canvas: arm, picking, outlines, limit arcs, camera
-│  │  ├─ SceneToolbar.tsx    # Camera presets, auto-rotate, limits toggle
-│  │  ├─ JointControls.tsx   # Sliders, Live/Manual toggle, status badge
-│  │  ├─ PosesPanel.tsx      # Preset and saved poses
-│  │  ├─ RecorderPanel.tsx   # Record, play, scrub, speed, loop
-│  │  ├─ Telemetry.tsx       # Rate, latency, tip position, uptime
-│  │  ├─ EventLog.tsx        # Timestamped events
-│  │  ├─ JointChart.tsx      # Recharts line chart
-│  │  └─ ui.tsx              # Panel, Button, time formatting
-│  ├─ hooks/
-│  │  ├─ useJointStream.ts   # WebSocket client with reconnect, rate and latency
-│  │  ├─ useJointHistory.ts  # Rolling 10 s buffer, throttled re-renders
-│  │  ├─ useRecorder.ts      # 30 Hz recording and requestAnimationFrame playback
-│  │  ├─ usePoseAnimator.ts  # Eased multi-step pose moves
-│  │  ├─ useSavedPoses.ts    # localStorage via useSyncExternalStore
-│  │  └─ useEventLog.ts
+│  │  ├─ dashboard/          # RobotTwinDashboard (owns state), Header
+│  │  ├─ scene/              # RobotScene (Babylon wrapper), toolbar, selected-joint badge
+│  │  ├─ controls/           # Joints, Pick & place, Poses, Record & replay panels
+│  │  ├─ telemetry/          # Telemetry cards, joint chart, event log
+│  │  └─ ui/                 # Panel, Button, ThemeToggle
+│  ├─ hooks/                 # useJointStream, useRecorder, usePickAndPlace, …
 │  └─ lib/
-│     ├─ joints.ts           # Types, limits, clamp, toRad, parseFrame, pushFrame
-│     ├─ kinematics.ts       # Forward kinematics, lerp/easing, sampleAt, limit checks
-│     ├─ poses.ts            # Preset poses
-│     ├─ camera.ts           # Camera view presets
-│     └─ *.test.ts           # Vitest tests
-└─ README.md
+│     ├─ robot/              # joints, kinematics, IK, poses, work cell (+ tests)
+│     ├─ scene/              # Babylon builders: environment, arm, limit arcs, work cell, blocks
+│     ├─ theme.ts
+│     └─ format.ts
+└─ docs/ARCHITECTURE.md      # How it works, design decisions, likely questions
 ```
 
 ## How it works

@@ -1,9 +1,14 @@
 "use client";
 
-import { JOINT_COLORS, JOINT_NAMES, LIMITS, clamp, type JointName, type Joints } from "@/lib/joints";
-import { isNearLimit } from "@/lib/kinematics";
+/**
+ * Joints panel: Manual/Live toggle, one slider per joint, and a status badge.
+ * Sliders are locked (read-only) whenever something else drives the arm:
+ * the live stream, a replay or an animation.
+ */
+import { JOINT_COLORS, JOINT_NAMES, LIMITS, clamp, type JointName, type Joints } from "@/lib/robot/joints";
+import { isNearLimit } from "@/lib/robot/kinematics";
 import type { Status } from "@/hooks/useJointStream";
-import { Panel } from "./ui";
+import { Panel } from "@/components/ui/Panel";
 
 export type Mode = "manual" | "live";
 
@@ -33,7 +38,7 @@ const STATUS_LABEL: Record<Status, string> = { open: "Connected", connecting: "C
 
 export function StatusBadge({ status }: { status: Status }) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ring-1 ${STATUS_STYLE[status]}`}>
+    <span className={`inline-flex items-center gap-2 rounded-sm px-2.5 py-1 text-xs font-medium ring-1 ${STATUS_STYLE[status]}`}>
       <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
       {STATUS_LABEL[status]}
     </span>
@@ -47,7 +52,7 @@ export default function JointControls({ mode, onModeChange, joints, onJointChang
       title="Joints"
       action={
         override ? (
-          <span className="inline-flex items-center gap-2 rounded-full bg-clay/10 px-3 py-1 text-xs font-medium text-clay-dark ring-1 ring-clay/30">
+          <span className="inline-flex items-center gap-2 rounded-sm bg-clay/10 px-2.5 py-1 text-xs font-medium text-clay-dark ring-1 ring-clay/30">
             <span className="h-2 w-2 animate-pulse rounded-full bg-clay" />
             {override}
           </span>
@@ -56,14 +61,14 @@ export default function JointControls({ mode, onModeChange, joints, onJointChang
         ) : null
       }
     >
-      <div role="radiogroup" aria-label="Control mode" className="grid grid-cols-2 rounded-xl bg-cream p-1 text-sm">
+      <div role="radiogroup" aria-label="Control mode" className="grid grid-cols-2 rounded-sm bg-cream p-1 text-sm">
         {(["manual", "live"] as const).map((m) => (
           <button
             key={m}
             role="radio"
             aria-checked={mode === m}
             onClick={() => onModeChange(m)}
-            className={`rounded-lg px-3 py-1.5 capitalize transition ${
+            className={`rounded-sm px-3 py-1.5 capitalize transition ${
               mode === m ? "bg-surface text-ink shadow-sm ring-1 ring-sand" : "text-slate hover:text-ink"
             }`}
           >
@@ -80,7 +85,7 @@ export default function JointControls({ mode, onModeChange, joints, onJointChang
           return (
             <div
               key={j}
-              className={`-mx-2 flex flex-col gap-1.5 rounded-xl px-2 py-2 transition ${isSel ? "bg-clay/[0.07] ring-1 ring-clay/30" : ""}`}
+              className={`-mx-2 flex flex-col gap-1.5 rounded-sm px-2 py-2 transition ${isSel ? "bg-clay/[0.07] ring-1 ring-clay/30" : ""}`}
             >
               <div className="flex items-center justify-between text-sm">
                 <button
@@ -90,7 +95,7 @@ export default function JointControls({ mode, onModeChange, joints, onJointChang
                 >
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: JOINT_COLORS[j] }} />
                   {j}
-                  {near && <span className="rounded-full bg-clay/15 px-1.5 text-[10px] font-medium text-clay-dark normal-case">near limit</span>}
+                  {near && <span className="rounded-sm bg-clay/15 px-1.5 text-[10px] font-medium text-clay-dark normal-case">near limit</span>}
                 </button>
                 <span className={`font-mono text-[13px] tabular-nums ${near ? "text-clay-dark" : "text-ink"}`}>{joints[j].toFixed(1)}°</span>
               </div>

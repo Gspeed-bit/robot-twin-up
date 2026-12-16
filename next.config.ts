@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Don't let `next dev` create an AGENTS.md file in the project
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

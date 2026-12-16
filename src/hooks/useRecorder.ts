@@ -1,7 +1,17 @@
 "use client";
+
+/**
+ * Record & replay.
+ *
+ * Recording samples the pose at 30 Hz with timestamps relative to the start.
+ * Playback runs its own clock with requestAnimationFrame (× speed) and asks
+ * sampleAt() for the pose at that time, which interpolates between the two
+ * nearest frames. So replay is smooth at 0.5×, 1× or 2×, and scrubbing works
+ * at any position, not just on recorded frames.
+ */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { sampleAt } from "@/lib/kinematics";
-import type { Frame, Joints } from "@/lib/joints";
+import { sampleAt } from "@/lib/robot/kinematics";
+import type { Frame, Joints } from "@/lib/robot/joints";
 
 export const MAX_RECORD_MS = 60_000;
 export type RecorderState = "idle" | "recording" | "ready";

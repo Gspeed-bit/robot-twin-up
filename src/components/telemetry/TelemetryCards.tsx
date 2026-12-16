@@ -1,8 +1,11 @@
 "use client";
 
+/**
+ * Four small read-outs under the scene: message rate, latency, gripper tip position, uptime.
+ */
 import { useEffect, useRef, useState } from "react";
-import type { Vec3 } from "@/lib/kinematics";
-import { fmtTime } from "./ui";
+import type { Vec3 } from "@/lib/robot/kinematics";
+import { fmtTime } from "@/lib/format";
 
 type Props = {
   live: boolean;
@@ -15,7 +18,7 @@ type Props = {
 
 function Card({ label, value, unit, hint }: { label: string; value: string; unit?: string; hint?: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-sand bg-surface/70 px-4 py-3" title={hint}>
+    <div className="flex min-w-0 flex-col gap-1 rounded-sm border border-sand bg-surface/70 px-4 py-3" title={hint}>
       <span className="text-[11px] uppercase tracking-wide text-slate">{label}</span>
       <span className="truncate font-mono text-lg leading-none tabular-nums text-ink">
         {value}
@@ -25,7 +28,7 @@ function Card({ label, value, unit, hint }: { label: string; value: string; unit
   );
 }
 
-export default function Telemetry({ live, connected, rate, latencyMs, tip, connectedAt }: Props) {
+export default function TelemetryCards({ live, connected, rate, latencyMs, tip, connectedAt }: Props) {
   // Clock values are only read in the browser, never during prerendering
   const sessionStart = useRef<number | null>(null);
   const since = useRef<number | null>(connectedAt);

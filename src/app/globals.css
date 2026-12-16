@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Warm palette in the spirit of Claude's interface. Light and dark values live in
+/* Warm, neutral palette. Light and dark values live in
    plain CSS variables; the Tailwind colours point at them so one class works in both. */
 :root {
   --ivory: #faf9f5; /* page */
@@ -58,7 +58,7 @@ input[type="range"] {
   --pct: 50%;
   appearance: none;
   height: 6px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: linear-gradient(to right, var(--c) var(--pct), var(--color-sand) var(--pct));
   cursor: pointer;
 }

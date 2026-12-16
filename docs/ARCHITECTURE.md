@@ -1,0 +1,157 @@
+# Robot Twin: how it works
+
+A guide to the codebase, written to help explain and defend the design.
+
+## 1. The big picture
+
+```
+┌──────────────────────┐   WebSocket, JSON @ 30 Hz   ┌──────────────────────────────────────┐
+│ server/index.ts      │ ──────────────────────────► │ Browser (Next.js app)                │
+│ Node + ws            │  {t, base, shoulder,        │                                      │
+│ motionAt(now)        │   elbow, wrist}             │ useJointStream ─► joints ─► 3D scene │
+└──────────────────────┘                             │                        ├─► sliders   │
+                                                     │                        ├─► chart     │
+                                                     │                        └─► telemetry │
+                                                     └──────────────────────────────────────┘
+```
+
+* **Digital twin**: the 3D arm mirrors joint data from a source. Here the source is a simulated
+  robot (`server/motion.ts`); in a real deployment you'd swap in readings from hardware and nothing
+  else changes.
+* **Two processes**: Vercel's serverless functions can't hold a socket open, so the WebSocket server
+  runs separately (Render, Railway or any VM). The browser finds it through `NEXT_PUBLIC_WS_URL`.
+
+## 2. Folder structure
+
+```
+src/
+├─ app/                      Next.js App Router
+│  ├─ layout.tsx             fonts, global CSS, no-flash theme script
+│  ├─ page.tsx               Server Component: metadata + <RobotTwinDashboard/>
+│  └─ globals.css            Tailwind + light/dark colour tokens
+├─ components/               React UI, grouped by feature
+│  ├─ dashboard/             the page shell: state owner + header
+│  ├─ scene/                 3D view wrapper and its overlays
+│  ├─ controls/              joints, pick & place, poses, recorder
+│  ├─ telemetry/             cards, chart, event log
+│  └─ ui/                    Panel, Button, ThemeToggle (shared building blocks)
+├─ hooks/                    one hook per behaviour (stream, recorder, animator, …)
+└─ lib/                      pure TypeScript, no React
+   ├─ robot/                 joint model, kinematics, IK, poses, work cell (+ tests)
+   ├─ scene/                 Babylon builders: environment, arm, arcs, work cell, blocks
+   ├─ theme.ts               theme type, colours for chart/scene, init script
+   └─ format.ts
+server/                      WebSocket server + simulated motion (+ test)
+```
+
+**Why this split?**
+* `app/` holds only routing concerns, as Next.js intends. `page.tsx` stays a Server Component; the
+  interactive part opts into the client with `"use client"` one level down.
+* `lib/` has no React, so the maths is easy to unit-test and the 3D builders are reusable.
+* `hooks/` hold behaviour, `components/` hold presentation. Components mostly receive props
+  and call callbacks.
+
+## 3. State and data flow
+
+`RobotTwinDashboard` owns the state. The arm's pose comes from **one source at a time**:
+
+1. **Replay**, when a recording is playing or being scrubbed
+2. **Live**, frames from the WebSocket in Live mode
+3. **Manual**, which sliders, presets and pick & place all write to
+
+```ts
+const source = streamed ?? manual;
+const joints = rec.pose ?? source;   // the single pose everything renders
+```
+
+There's one source of truth, so the 3D view, sliders, chart and telemetry can never disagree.
+
+## 4. React + Babylon.js
+
+* The Babylon scene is **built once** in a mount effect and **disposed** on unmount. Disposal matters
+  under React Strict Mode, which mounts twice in development; otherwise a WebGL context would leak.
+* `next/dynamic` with `ssr: false` loads the scene in the browser only, because Babylon needs
+  `window` and WebGL.
+* Props are pushed in by small effects (`applyPose` sets four rotations). Meshes are never rebuilt.
+* Per-frame work (camera moves, gripper fingers, falling blocks) runs in Babylon's render loop and
+  reads the latest props from a ref, so React isn't re-rendering at 60 fps.
+
+**Scene graph.** Each joint is a `TransformNode` at its pivot; meshes are children offset from it.
+Rotating a joint moves everything after it:
+
+```
+plinth ─ base (Y) ─ shoulder (Z) ─ elbow (Z) ─ wristMount ─ wrist (Y, roll)
+```
+
+## 5. The maths
+
+| Function | Answers | Where |
+| --- | --- | --- |
+| `tipPosition` | Where's the gripper for these angles? (forward kinematics) | `lib/robot/kinematics.ts` |
+| `solveReach` | What angles reach this point? (inverse kinematics) | `lib/robot/ik.ts` |
+| `sampleAt` | What was the pose at time t in a recording? (binary search + lerp) | `lib/robot/kinematics.ts` |
+| `easeInOut` | How do we make moves start and stop gently? | `lib/robot/kinematics.ts` |
+
+**IK in one paragraph.** Turn the base to face the target (`atan2`). The shoulder and elbow then form
+a two-link arm in a vertical plane. The law of cosines gives the elbow bend from the distance to the
+target. The shoulder aims the first link so the second one lands on the target. We take the
+"elbow-up" solution so the gripper reaches down onto the block.
+
+**How do we know it's right?** Forward kinematics was checked against Babylon's own world matrices
+(200 random poses, error < 1e-6). The IK tests feed the answer back into forward kinematics and check
+it lands on the target.
+
+## 6. Realtime and performance
+
+* **Validation**: `parseFrame` rejects malformed messages and clamps angles, so bad data can't
+  break the arm.
+* **Reconnect**: exponential back-off (1 s, 2 s, 4 s, up to 10 s). A server restart heals itself
+  without flooding the server.
+* **Fewer re-renders**: the chart samples at 30 Hz into a ref but re-renders at 10 Hz. Recharts
+  animation is off.
+* **Latency**: the server stamps each frame. The client averages `receive time − t` each second.
+  This assumes both clocks agree, which holds locally and is roughly true in production.
+
+## 7. Pick & place
+
+`usePickAndPlace` is written as `async`/`await` over `usePoseAnimator`, so it reads like a robot program:
+
+```
+approach above stand → descend → close gripper → attach → lift → over the box → open → back to Ready
+```
+
+* Every waypoint comes from IK, using the positions in `lib/robot/workcell.ts`. Moving the box or
+  stand needs no other change.
+* "Attach" re-parents the block mesh to the gripper with `setParent`, which keeps its world position,
+  so there's no jump.
+* On release, a tiny gravity step drops it into its slot. A physics engine would be overkill here.
+* Interrupting (touching a slider) resolves the running move with `false`. The sequence then stops
+  and puts the block back.
+
+## 8. Theming
+
+Colours are CSS variables, switched by `data-theme` on `<html>`. Tailwind colour classes point at the
+variables, so one class works in both themes. The chart and the 3D scene can't read CSS variables, so
+they take colours from `THEME_COLORS`. A tiny inline script sets the theme before first paint, so
+there's no flash.
+
+## 9. Testing
+
+`pnpm test` runs Vitest:
+
+* joint helpers (`clamp`, `toRad`, `parseFrame`, `pushFrame`)
+* forward kinematics, interpolation and limit checks
+* IK round-trips
+* the work-cell layout: everything is reachable and blocks fit in the box
+* the simulated motion: it always stays inside the joint limits
+
+## 10. Likely questions
+
+* **Why Babylon.js and not Three.js?** Babylon is a full engine with picking, outlines, shadows and
+  a camera controller built in, and it's tree-shakeable with ES module imports.
+* **Why not send commands back to the server?** The twin mirrors the robot. Control would need auth
+  and safety interlocks, so it's left as future work.
+* **What happens if the server sends garbage?** `parseFrame` returns `null` and the frame is
+  ignored. Angles outside the limits are clamped.
+* **How would you connect a real robot?** Replace `motionAt` in `server/motion.ts` with readings from
+  the robot (serial, ROS, OPC UA). The protocol and the client stay the same.

@@ -1,3 +1,8 @@
+/**
+ * Preset camera positions for the orbit camera (an ArcRotateCamera).
+ * alpha: angle around the vertical axis, beta: angle down from straight above,
+ * radius: distance from the target. Angles are in radians.
+ */
 export type CameraView = "iso" | "front" | "side" | "top";
 
 export const CAMERA_VIEWS: Record<CameraView, { label: string; alpha: number; beta: number; radius: number }> = {

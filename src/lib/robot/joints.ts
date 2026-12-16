@@ -1,9 +1,14 @@
+/**
+ * The joint model: names, limits, colours and the helpers every part of the app shares.
+ * All angles are in degrees in the app; they are converted to radians only for Babylon.
+ */
 export type Joints = { base: number; shoulder: number; elbow: number; wrist: number }; // degrees
 export type JointName = keyof Joints;
 export type Frame = Joints & { t: number }; // t = epoch milliseconds
 
 export const JOINT_NAMES: JointName[] = ["base", "shoulder", "elbow", "wrist"];
 
+/** [min, max] for each joint, in degrees. Sliders, IK, incoming frames and the limit arcs all respect these. */
 export const LIMITS: Record<JointName, [number, number]> = {
   base: [-180, 180],
   shoulder: [-90, 90],
@@ -11,6 +16,7 @@ export const LIMITS: Record<JointName, [number, number]> = {
   wrist: [-180, 180], // gripper roll about the forearm axis
 };
 
+/** One colour per joint, used for its slider, chart line and badge. */
 export const JOINT_COLORS: Record<JointName, string> = {
   base: "#d97757", // clay / terracotta
   shoulder: "#6a9bcc", // slate blue
@@ -22,8 +28,10 @@ export const HOME: Joints = { base: 0, shoulder: 0, elbow: 0, wrist: 0 };
 /** A natural "ready" pose used when the app opens. */
 export const READY: Joints = { base: 30, shoulder: 25, elbow: -80, wrist: 0 };
 
+/** Degrees → radians (Babylon rotations are in radians). */
 export const toRad = (deg: number) => (deg * Math.PI) / 180;
 
+/** Keeps an angle inside its joint's limits. */
 export const clamp = (joint: JointName, deg: number) => {
   const [min, max] = LIMITS[joint];
   return Math.min(max, Math.max(min, deg));

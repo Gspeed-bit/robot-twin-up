@@ -1,9 +1,13 @@
 "use client";
 
+/**
+ * Poses panel: built-in presets plus the user's own saved poses.
+ */
 import { useState } from "react";
-import { PRESETS, type SavedPose } from "@/lib/poses";
-import type { Joints } from "@/lib/joints";
-import { Button, Panel } from "./ui";
+import { PRESETS, type SavedPose } from "@/lib/robot/poses";
+import type { Joints } from "@/lib/robot/joints";
+import { Button } from "@/components/ui/Button";
+import { Panel } from "@/components/ui/Panel";
 
 type Props = {
   running: string | null;
@@ -39,7 +43,7 @@ export default function PosesPanel({ running, onRun, saved, onSave, onDelete, di
           onChange={(e) => setName(e.target.value)}
           placeholder="Name this pose"
           maxLength={24}
-          className="min-w-0 flex-1 rounded-lg bg-cream px-3 py-1.5 text-sm outline-none ring-1 ring-transparent placeholder:text-stone focus:ring-clay/40"
+          className="min-w-0 flex-1 rounded-sm bg-cream px-3 py-1.5 text-sm outline-none ring-1 ring-transparent placeholder:text-stone focus:ring-clay/40"
         />
         <Button type="submit" variant="primary">
           Save current
@@ -49,7 +53,7 @@ export default function PosesPanel({ running, onRun, saved, onSave, onDelete, di
       {saved.length > 0 && (
         <ul className="flex flex-col gap-1">
           {saved.map((p) => (
-            <li key={p.id} className="group flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-cream">
+            <li key={p.id} className="group flex items-center gap-2 rounded-sm px-2 py-1 hover:bg-cream">
               <button
                 disabled={disabled}
                 onClick={() => onRun(p.name, [p.pose])}

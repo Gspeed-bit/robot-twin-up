@@ -1,6 +1,17 @@
 "use client";
+
+/**
+ * WebSocket client for the live joint stream.
+ *
+ * - Opens a socket only while `enabled` (Live mode), and closes it on cleanup.
+ * - Reconnects automatically with exponential back-off: 1 s, 2 s, 4 s … capped at 10 s,
+ *   so a server restart heals itself without hammering the server.
+ * - Every message goes through parseFrame, so bad data can never move the arm.
+ * - Also measures messages per second and mean latency (receive time − server timestamp)
+ *   once per second for the telemetry cards.
+ */
 import { useEffect, useRef, useState } from "react";
-import { parseFrame, type Frame } from "@/lib/joints";
+import { parseFrame, type Frame } from "@/lib/robot/joints";
 
 export type Status = "connecting" | "open" | "closed";
 

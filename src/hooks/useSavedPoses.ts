@@ -1,7 +1,16 @@
 "use client";
+
+/**
+ * User-saved poses, persisted in localStorage.
+ *
+ * useSyncExternalStore is React's official way to read an external store:
+ * it subscribes to changes (including other tabs, via the "storage" event)
+ * and returns an empty list during server rendering, avoiding hydration errors.
+ * The parsed list is cached by its raw string so the snapshot is stable.
+ */
 import { useCallback, useSyncExternalStore } from "react";
-import type { Joints } from "@/lib/joints";
-import type { SavedPose } from "@/lib/poses";
+import type { Joints } from "@/lib/robot/joints";
+import type { SavedPose } from "@/lib/robot/poses";
 
 const KEY = "robot-twin:poses";
 const EMPTY: SavedPose[] = [];

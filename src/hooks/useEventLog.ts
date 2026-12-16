@@ -1,4 +1,10 @@
 "use client";
+
+/**
+ * Event log state: a capped, newest-first list of timestamped entries.
+ * `log` is memoised with useCallback so components and effects can depend on it
+ * without re-running every render.
+ */
 import { useCallback, useState } from "react";
 
 export type LogKind = "info" | "success" | "warn";

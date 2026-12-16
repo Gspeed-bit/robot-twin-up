@@ -1,3 +1,6 @@
+/**
+ * Built-in poses. Multi-step presets (Pick, Place, Twist, Wave) play their steps in order.
+ */
 import type { Joints } from "./joints";
 
 export type PoseStep = Joints;

@@ -1,6 +1,24 @@
-import type { Theme } from "@/hooks/useTheme";
+/**
+ * Theme definitions shared by CSS-free code.
+ *
+ * Most colours live as CSS variables in globals.css, so Tailwind classes switch
+ * automatically. Two things can't read CSS variables: the Recharts SVG and the
+ * Babylon.js scene. They take their colours from THEME_COLORS instead.
+ */
 
-/** Colours that live outside CSS: the Recharts chart and the Babylon scene. */
+export type Theme = "light" | "dark";
+
+/** localStorage key that remembers the user's choice. */
+export const THEME_KEY = "robot-twin:theme";
+
+/**
+ * Tiny script inlined in <head> (see app/layout.tsx). It runs before the first paint,
+ * so the page never flashes light before switching to dark. Order of preference:
+ * saved choice → operating-system setting → light.
+ */
+export const themeInitScript = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}})()`;
+
+/** Colours for the chart and the 3D scene, per theme. */
 export const THEME_COLORS = {
   light: {
     page: "#faf9f5",
