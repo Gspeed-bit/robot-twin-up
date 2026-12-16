@@ -17,6 +17,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { motionAt } from "./motion";
 import { JOINT_NAMES, clampJoints, type Joints } from "../src/lib/robot/joints";
+import type { CellState } from "../src/lib/robot/workcell";
 
 /** Fastest a joint can turn, in degrees per second (the program's motion peaks at ~84°/s). */
 export const MAX_SPEED = 120;
@@ -24,7 +25,7 @@ export const MAX_SPEED = 120;
 export const IDLE_MS = 20_000;
 
 export type Controller = "program" | "remote";
-export type ControlFrame = Joints & { t: number; controller: Controller; cmd?: Joints };
+export type ControlFrame = Joints & { t: number; controller: Controller; cmd?: Joints; cell: CellState };
 
 export class RobotController {
   /** Where the arm actually is. */
@@ -100,8 +101,25 @@ export class RobotController {
     return dropped;
   }
 
+  /**
+   * What the work cell is doing right now (blocks, gripper, task). While a browser
+   * drives the arm the program is paused from the cell's point of view: the gripper
+   * is open and the block waits on the stand.
+   */
+  cell(now: number): CellState {
+    const c = motionAt(now, this.phase).cell;
+    if (!this.owner) return c;
+    return { ...c, task: "Remote control", grip: 0, held: false, onStand: c.onStand || c.held }; // a carried block goes back on the stand
+  }
+
   frame(now: number): ControlFrame {
-    return { t: now, ...this.actual, controller: this.controller, ...(this.target ? { cmd: { ...this.target } } : {}) };
+    return {
+      t: now,
+      ...this.actual,
+      controller: this.controller,
+      cell: this.cell(now),
+      ...(this.target ? { cmd: { ...this.target } } : {}),
+    };
   }
 }
 

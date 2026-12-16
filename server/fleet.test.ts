@@ -5,9 +5,10 @@ describe("Fleet", () => {
   it("runs every robot independently and out of step", () => {
     const fleet = new Fleet(0);
     for (let i = 1; i <= 60; i++) fleet.step(i * 33, 0.033);
-    const s = fleet.summary();
+    const s = fleet.summary(60 * 33);
     expect(s.robots.map((r) => r.id)).toEqual(ROBOTS.map((r) => r.id));
-    expect(new Set(s.robots.map((r) => r.base)).size).toBe(ROBOTS.length); // different poses
+    expect(new Set(s.robots.map((r) => `${r.base.toFixed(0)} ${r.shoulder.toFixed(0)} ${r.elbow.toFixed(0)} ${r.wrist.toFixed(0)}`)).size).toBe(ROBOTS.length); // different poses
+    expect(new Set(s.robots.map((r) => r.task)).size).toBe(ROBOTS.length); // at different points of the cycle
   });
 
   it("keeps control per robot", () => {

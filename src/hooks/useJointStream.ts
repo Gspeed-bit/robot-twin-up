@@ -18,25 +18,42 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseFrame, type Frame, type Joints } from "@/lib/robot/joints";
+import { parseCell, type CellState } from "@/lib/robot/workcell";
 
 /** What the server says about control, sent only to the browser it concerns. */
 export type ControlEvent = { event: "granted" | "denied" | "released"; reason?: string; at: number };
 
 /** One robot in the fleet overview. */
-export type FleetRobot = Joints & { id: string; name: string; controller: "program" | "remote" };
+export type FleetRobot = Joints & { id: string; name: string; controller: "program" | "remote"; task: string | null; boxed: number };
 
 /** Validates the fleet summary: anything malformed is dropped, angles go through parseFrame. */
 function parseFleet(raw: unknown): FleetRobot[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((r) => {
     if (!r || typeof r !== "object") return [];
-    const { id, name, controller } = r as Record<string, unknown>;
+    const { id, name, controller, task, boxed } = r as Record<string, unknown>;
     const pose = parseFrame({ ...(r as object), t: 0 });
     if (typeof id !== "string" || typeof name !== "string" || !pose) return [];
     const { base, shoulder, elbow, wrist } = pose;
-    return [{ id, name, controller: controller === "remote" ? "remote" : "program", base, shoulder, elbow, wrist } as FleetRobot];
+    return [
+      {
+        id,
+        name,
+        controller: controller === "remote" ? "remote" : "program",
+        task: typeof task === "string" ? task.slice(0, 60) : null,
+        boxed: typeof boxed === "number" && Number.isFinite(boxed) ? boxed : 0,
+        base,
+        shoulder,
+        elbow,
+        wrist,
+      },
+    ];
   });
 }
+
+const sameCell = (a: CellState | null, b: CellState | null) =>
+  a === b ||
+  (!!a && !!b && a.task === b.task && a.grip === b.grip && a.held === b.held && a.onStand === b.onStand && a.cycle === b.cycle && a.boxed === b.boxed);
 
 export type Status = "connecting" | "open" | "closed";
 
@@ -56,6 +73,8 @@ export function useJointStream(enabled: boolean, robot: string | null = null, ur
   const [controller, setController] = useState<"program" | "remote">("program");
   const [commanded, setCommanded] = useState<Joints | null>(null); // the target while someone controls the arm
   const [control, setControl] = useState<ControlEvent | null>(null); // last control reply to us
+  // The work cell (blocks, gripper, task) while the program drives; null while someone has control
+  const [cell, setCell] = useState<CellState | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const count = useRef(0);
   const latencySum = useRef(0);
@@ -90,6 +109,7 @@ export function useJointStream(enabled: boolean, robot: string | null = null, ur
           reason?: unknown;
           controller?: unknown;
           cmd?: unknown;
+          cell?: unknown;
           robot?: unknown;
           robots?: unknown;
         };
@@ -121,6 +141,9 @@ export function useJointStream(enabled: boolean, robot: string | null = null, ur
         // The commanded pose goes through the same validation as the frame itself
         const cmd = msg.cmd ? parseFrame({ ...(msg.cmd as object), t: f.t }) : null;
         setCommanded(cmd ? { base: cmd.base, shoulder: cmd.shoulder, elbow: cmd.elbow, wrist: cmd.wrist } : null);
+        // Only re-render when the cell actually changed (most frames it doesn't)
+        const c = parseCell(msg.cell);
+        setCell((prev) => (sameCell(prev, c) ? prev : c));
       };
       ws.onclose = () => {
         socket.current = null;
@@ -155,6 +178,7 @@ export function useJointStream(enabled: boolean, robot: string | null = null, ur
       setCommanded(null);
       setController("program");
       setControl(null); // leaving Live mode closes the socket, which releases control
+      setCell(null);
       setFleet([]);
     };
   }, [enabled, url]);
@@ -175,5 +199,5 @@ export function useJointStream(enabled: boolean, robot: string | null = null, ur
   /** True while this browser holds control. */
   const inControl = control?.event === "granted";
 
-  return { frame, status, rate, latency, connectedAt, controller, commanded, control, inControl, take, command, release, fleet };
+  return { frame, status, rate, latency, connectedAt, controller, commanded, control, inControl, take, command, release, fleet, cell };
 }

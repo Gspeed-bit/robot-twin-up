@@ -42,7 +42,7 @@ src/
    ├─ scene/                 Babylon builders: environment, arm, arcs, work cell, blocks
    ├─ theme.ts               theme type, colours for chart/scene, init script
    └─ format.ts
-server/                      WebSocket server + simulated motion (+ test)
+server/                      WebSocket server + work-cycle program (+ tests)
 ```
 
 **Why this split?**
@@ -212,6 +212,32 @@ approach above stand → descend → close gripper → attach → lift → over 
 * Interrupting (touching a slider) resolves the running move with `false`. The sequence then stops
   and puts the block back.
 
+### 7b. The Live work cycle (server side)
+
+The stream server runs the same job on its own: `server/motion.ts` builds one cycle as a list of
+steps, each a target pose, a duration, the gripper position and where the block is:
+
+```
+wait for a block → move above the stand → descend → close → lift → [check the block] →
+carry over the box → open (block drops) → [inspect the box] → back to Ready
+```
+
+The bracketed jobs alternate, so two cycles make the repeating pattern.
+
+* **A pure function of time.** `motionAt(ms, phase)` finds the step for that moment and eases between
+  waypoints (smootherstep). There's no state to save, so each robot of the fleet runs it with a
+  different `phase`, and a browser that reconnects mid-cycle sees exactly where the cell is.
+* **Speeds the controller can follow.** Each step's length comes from its largest joint change, so no
+  joint goes faster than 90°/s. The controller caps joints at 120°/s, so the actual arm tracks the
+  program closely, and the gripper closes when the block is really between the fingers. A test checks
+  the grasp point is within 2 cm of the block at that moment.
+* **Cell state in every frame.** Frames carry `cell: {task, grip, held, onStand, cycle, boxed}`. The
+  browser validates it (`parseCell`) and turns it into blocks (`cellBlocks`). Block ids come from the
+  cycle number, so the same mesh is re-parented to the gripper and then falls into the box, exactly
+  like manual pick & place. The box holds 12; at the 13th block it's swapped for an empty one.
+* **When a browser takes control** the cell pauses from its point of view: the gripper opens and a
+  carried block goes back on the stand.
+
 ## 8. Theming
 
 Colours are CSS variables, switched by `data-theme` on `<html>`. Tailwind colour classes point at the
@@ -245,7 +271,8 @@ Audited with axe-core against WCAG 2.1 AA in both themes: **0 violations**. What
 * forward kinematics, interpolation and limit checks
 * IK round-trips
 * the work-cell layout: everything is reachable and blocks fit in the box
-* the simulated motion: it always stays inside the joint limits
+* the work-cycle program: inside the joint limits, never faster than the controller allows, the
+  gripper closes on the block, one block per cycle, alternating extra jobs, the box swap
 * straight-line jog paths, collision checks, the reach envelope, recording files and alarm bucketing
 
 `pnpm e2e` runs Playwright: a real Chromium against the production build and the real WebSocket

@@ -30,6 +30,7 @@ import RecorderPanel from "@/components/controls/RecorderPanel";
 import SceneToolbar from "@/components/scene/SceneToolbar";
 import CollisionBadge from "@/components/scene/CollisionBadge";
 import SelectedJointBadge from "@/components/scene/SelectedJointBadge";
+import TaskBadge from "@/components/scene/TaskBadge";
 import AlarmHistory from "@/components/telemetry/AlarmHistory";
 import EventLog from "@/components/telemetry/EventLog";
 import JointChart from "@/components/telemetry/JointChart";
@@ -51,6 +52,7 @@ import { nearLimitJoints, tipPosition, type Vec3 } from "@/lib/robot/kinematics"
 import { REACH_HOVER, solveReach } from "@/lib/robot/ik";
 import { fileName, parseRecording, toCSV, toJSON } from "@/lib/robot/recordingFile";
 import { downloadText } from "@/lib/download";
+import { BOX_CAPACITY, cellBlocks } from "@/lib/robot/workcell";
 import { PART_JOINT, describeCollision, findCollisions } from "@/lib/robot/collision";
 import { axisDelta, cartesianPath, graspPosition, poseGap, type Axis } from "@/lib/robot/jog";
 import type { CameraView } from "@/lib/scene/cameraViews";
@@ -117,6 +119,10 @@ export default function RobotTwinDashboard() {
   }, [mode, joints, log, rec]);
 
   const pick = usePickAndPlace({ animate: poses.animate, takeControl, log });
+
+  // In Live mode the blocks and gripper come from the streamed robot's work cell
+  const cell = mode === "live" ? stream.cell : null;
+  const liveBlocks = useMemo(() => (cell ? cellBlocks(cell) : null), [cell]);
 
   // ── Event handlers ──────────────────────────────────────────────────────────
   const changeMode = (m: Mode) => {
@@ -289,6 +295,17 @@ export default function RobotTwinDashboard() {
     othersInControl.current = others;
   }, [stream.controller, stream.inControl, log]);
 
+  // The streamed cell: log each block that lands in the box, and the box being swapped
+  const prevBoxed = useRef<number | null>(null);
+  useEffect(() => {
+    const boxed = cell?.boxed ?? null;
+    const was = prevBoxed.current;
+    prevBoxed.current = boxed;
+    if (boxed === null || was === null || boxed === was) return;
+    if (boxed > was) log(`Block placed in the box (${boxed}/${BOX_CAPACITY})`, "success");
+    else if (boxed === 0) log("Box full: swapped for an empty one");
+  }, [cell?.boxed, log]);
+
   const prevRecState = useRef(rec.state);
   useEffect(() => {
     if (prevRecState.current !== rec.state && rec.state === "recording") log("Recording started");
@@ -430,8 +447,8 @@ export default function RobotTwinDashboard() {
           showLimits={showLimits}
           showEnvelope={showEnvelope}
           theme={theme}
-          grip={pick.grip}
-          blocks={pick.blocks}
+          grip={cell ? cell.grip : pick.grip}
+          blocks={liveBlocks ?? pick.blocks}
           reachMode={reachMode}
           onReachTarget={reachTo}
           target={reachMode ? target : null}
@@ -474,13 +491,14 @@ export default function RobotTwinDashboard() {
           <CollisionBadge messages={collisions.map(describeCollision)} />
         </div>
       )}
-      {selected && (
+      {(selected || cell) && (
         <div
-          className={`pointer-events-none order-3 flex justify-center lg:absolute lg:z-10 ${middle} ${
+          className={`pointer-events-none order-3 flex flex-wrap items-center justify-center gap-2 lg:absolute lg:z-10 ${middle} ${
             ui.open.graph ? "lg:bottom-[228px]" : "lg:bottom-5"
           }`}
         >
-          <SelectedJointBadge joint={selected} angle={joints[selected]} onClear={() => setSelected(null)} />
+          {cell && <TaskBadge robot={watchingName ?? robot} cell={cell} />}
+          {selected && <SelectedJointBadge joint={selected} angle={joints[selected]} onClear={() => setSelected(null)} />}
         </div>
       )}
 

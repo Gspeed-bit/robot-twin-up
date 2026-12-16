@@ -1,8 +1,8 @@
 # Robot Twin
 
-A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D with Babylon.js and moves live from joint data streamed over WebSockets. A control panel lets you drive the joints by hand, and a live chart shows each joint angle over the last 10 seconds.
+A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D with Babylon.js and moves live from joint data streamed over WebSockets. In Live mode you watch a simulated work cell: the robot picks blocks off a stand, checks them, drops them into a box and inspects it, while a chart shows every joint angle over the last 10 seconds. In Manual mode you drive the joints yourself.
 
-**Live demo:** _add link_ · **Video:** _add GIF_
+**Live demo:** [robot.danieljscript.online](https://robot.danieljscript.online) (switch to **Live**; the free stream server can take up to a minute to wake up)
 
 ![Robot Twin in live mode](public/screenshot.png)
 ![Robot Twin in dark mode](public/screenshot-dark.png)
@@ -14,6 +14,7 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - Orbit camera (clamped above the floor), floor grid and lighting
 - Manual mode: one slider per joint, clamped to the joint limits, plus a Home button
 - Live mode: joint angles streamed at 30 Hz from a Node.js WebSocket server
+- **Live work cycle**: the streamed robot runs a pick & place program: it waits for a block, picks it off the stand, carries it to the box and drops it in, with an extra job every other cycle (turning the block in the gripper to check it, or looking over the box). The gripper, the carried block and the filling box are streamed with every frame, a chip over the scene shows the current task and box count, and the box is swapped for an empty one when it holds 12
 - Connection status badge with automatic reconnect (exponential back-off, capped at 10 s)
 - Switching from Live to Manual keeps the arm where the stream left it
 - Live line chart of joint angles (last 10 seconds, sampled at 30 Hz, redrawn at 10 fps)
@@ -84,7 +85,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, type check, unit tests, b
 robot-twin/
 ├─ server/
 │  ├─ index.ts               # WebSocket server, broadcasts at 30 Hz
-│  └─ motion.ts              # Simulated robot motion (swap for real hardware)
+│  └─ motion.ts              # The robot's work-cycle program (swap for real hardware)
 ├─ src/
 │  ├─ app/                   # Next.js App Router: layout, page, global CSS
 │  ├─ components/
@@ -111,6 +112,7 @@ robot-twin/
 - **Picking.** Every mesh is tagged with the joint it belongs to (`mesh.metadata.joint`). A tap on the canvas picks the mesh under the pointer and selects its joint; the selected joint's meshes get Babylon's outline renderer.
 - **Forward kinematics.** `tipPosition` computes the fingertip from the three angles and link lengths. A script checked it against Babylon's world matrices for 200 random poses (max error under 1e-6).
 - **Replay.** Recordings store relative timestamps; playback advances a clock with `requestAnimationFrame` × speed and interpolates between the two nearest frames (`sampleAt`, binary search), so replay is smooth at any speed.
+- **Work cycle.** The server's program (`server/motion.ts`) is a list of steps (move, close gripper, carry, drop) with waypoints from the same inverse kinematics the browser uses. It is a pure function of time, so three robots can run it out of step and a browser that reconnects sees exactly where the cell is. Each step's length is worked out so no joint goes faster than 90°/s, under the controller's 120°/s limit, so the arm never lags the program. Every frame carries the cell state (task, gripper, block, box count), and the browser turns it into the same block meshes manual pick & place uses.
 - **Chart.** Frames are pushed into a ref at 30 Hz (about 300 frames over 10 s). React state is updated only every 100 ms, so the chart re-renders at 10 fps rather than on every frame.
 
 ## Build plan
@@ -122,8 +124,9 @@ robot-twin/
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
 - [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass, end-to-end tests + CI, two-way control, multiple robots
 - [x] **Deploy setup**: `render.yaml` for the stream server, step-by-step guide in [docs/DEPLOY.md](docs/DEPLOY.md)
-- [ ] **Deploy**: follow docs/DEPLOY.md, then add the live link at the top
-- [ ] **README polish**: demo link, GIF, short "what I learned" section
+- [x] **Deploy**: web app on Vercel, stream server on Render ([live demo](https://robot.danieljscript.online))
+- [x] **Live work cycle**: the streamed robot picks, checks and places blocks
+- [ ] **README polish**: GIF of Live mode
 
 ## Stretch ideas
 
@@ -142,4 +145,8 @@ Step-by-step guide: **[docs/DEPLOY.md](docs/DEPLOY.md)** (web app on Vercel, str
 
 ## What I learned
 
-_Write 3 to 5 short points here after building it: Babylon.js scene graph and transforms, streaming realtime data into React without extra re-renders, and so on. Interviewers like reading this._
+- **A scene graph does the kinematics for you.** Parenting each link to the joint above it means rotating one node moves everything below it. Forward kinematics in code then only has to agree with the scene, and a test checks that it does.
+- **Realtime data and React need a buffer in between.** Frames arrive 30 times a second, but the chart only needs to redraw 10 times a second. Keeping the raw frames in a ref and updating state on a timer kept the UI smooth.
+- **Never trust the network.** Every frame, command and imported file goes through the same validation and clamping, so bad data can't move the arm past its limits. The server also checks origins, message size and rate, and compares the control token in constant time.
+- **Write the robot program like a robot program.** Pick & place reads as a list of steps (approach, grip, lift, carry, drop) built on inverse kinematics. Moving the stand or the box is a one-line change, and the browser and the server share the same numbers.
+- **Tests at two levels.** Unit tests cover the maths, and Playwright drives a real browser against the real server. That caught bugs the unit tests couldn't see, such as a script name that pnpm silently ignored.

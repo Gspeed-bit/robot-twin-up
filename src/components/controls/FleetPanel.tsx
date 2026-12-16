@@ -2,7 +2,7 @@
 
 /**
  * Fleet overview (Live mode): every robot the server simulates, who is driving
- * each one, and a live base angle so you can see they're all moving. Pick one
+ * each one, and what it's doing right now. Pick one
  * to watch it in the 3D view. Updates twice a second from the server's summary.
  */
 import type { FleetRobot } from "@/hooks/useJointStream";
@@ -33,7 +33,10 @@ export default function FleetPanel({ robots, watching, onWatch }: Props) {
                     <span className={`h-1.5 w-1.5 rounded-full ${r.controller === "remote" ? "bg-clay" : "bg-olive"}`} />
                     {r.controller === "remote" ? "Remote" : "Program"}
                   </span>
-                  <span className="font-mono text-[11px] tabular-nums text-stone">base {r.base.toFixed(0)}°</span>
+                  <span className="line-clamp-2 min-h-[2lh] text-[11px] leading-snug text-stone" title={r.task ?? undefined}>
+                    {r.controller === "remote" ? `base ${r.base.toFixed(0)}°` : (r.task ?? "")}
+                  </span>
+                  <span className="font-mono text-[11px] tabular-nums text-stone">{r.boxed} in box</span>
                 </button>
               </li>
             );

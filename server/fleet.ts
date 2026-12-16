@@ -13,13 +13,13 @@ export type RobotInfo = { id: string; name: string; phase: number };
 /** The robots this server simulates. The first one is the default for new connections. */
 export const ROBOTS: RobotInfo[] = [
   { id: "cell-1", name: "Cell 1", phase: 0 },
-  { id: "cell-2", name: "Cell 2", phase: 7.3 },
-  { id: "cell-3", name: "Cell 3", phase: 15.1 },
+  { id: "cell-2", name: "Cell 2", phase: 9.4 },
+  { id: "cell-3", name: "Cell 3", phase: 18.8 },
 ];
 
 export type FleetSummary = {
   type: "fleet";
-  robots: { id: string; name: string; controller: "program" | "remote"; base: number; shoulder: number; elbow: number; wrist: number }[];
+  robots: { id: string; name: string; controller: "program" | "remote"; task: string | null; boxed: number; base: number; shoulder: number; elbow: number; wrist: number }[];
 };
 
 export class Fleet {
@@ -49,7 +49,7 @@ export class Fleet {
     return dropped;
   }
 
-  summary(): FleetSummary {
+  summary(now = Date.now()): FleetSummary {
     return {
       type: "fleet",
       robots: this.infos.map(({ id, name }) => {
@@ -59,6 +59,8 @@ export class Fleet {
           id,
           name,
           controller: r.controller,
+          task: r.cell(now).task,
+          boxed: r.cell(now).boxed,
           base: round(r.actual.base),
           shoulder: round(r.actual.shoulder),
           elbow: round(r.actual.elbow),

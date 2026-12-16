@@ -34,6 +34,16 @@ test("live mode connects to the WebSocket stream", async ({ page }) => {
   await expect.poll(() => angle.inputValue(), { timeout: 5_000 }).not.toBe(first);
 });
 
+test("in live mode the streamed robot runs its work cycle", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("radio", { name: "live" }).click();
+  const task = page.getByRole("status", { name: "Robot task" });
+  await expect(task).toContainText(/in box/);
+  // Within one cycle (about 14 s) the arm drops a block into the box
+  await openTab(page, "Log");
+  await expect(page.getByText(/Block placed in the box/).first()).toBeVisible({ timeout: 30_000 });
+});
+
 test("pick and place drops a block into the box", async ({ page }) => {
   await openApp(page);
   await openTab(page, "Tasks");
