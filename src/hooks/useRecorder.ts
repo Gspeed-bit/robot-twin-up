@@ -28,6 +28,7 @@ export function useRecorder(current: Joints) {
 
   const [state, setState] = useState<RecorderState>("idle");
   const [frames, setFrames] = useState<Frame[]>([]);
+  const [origin, setOrigin] = useState<"recorded" | "file">("recorded"); // where `frames` came from
   const [elapsed, setElapsed] = useState(0); // recording length so far
   const [active, setActive] = useState(false); // replay drives the arm
   const [playing, setPlaying] = useState(false);
@@ -90,6 +91,8 @@ export function useRecorder(current: Joints) {
     setActive(false);
     setPlaying(false);
     setElapsed(0);
+    setFrames([]); // the old take (recorded or imported) is replaced
+    setOrigin("recorded");
     setState("recording");
   }, []);
   const stopRecording = useCallback(() => setState("ready"), []);
@@ -114,11 +117,22 @@ export function useRecorder(current: Joints) {
     setState("idle");
   }, [exit]);
 
+  /** Replaces the recording with one loaded from a file, ready to play. */
+  const load = useCallback(
+    (loaded: Frame[]) => {
+      exit();
+      setOrigin("file");
+      setFrames(loaded);
+      setState("ready");
+    },
+    [exit],
+  );
+
   const pose = active ? sampleAt(frames, position) : null;
 
   return {
-    state, frames, elapsed, duration, active, playing, position, speed, loop, pose,
-    startRecording, stopRecording, play, pause, exit, seek, clear, setSpeed, setLoop,
+    state, frames, origin, elapsed, duration, active, playing, position, speed, loop, pose,
+    startRecording, stopRecording, play, pause, exit, seek, clear, load, setSpeed, setLoop,
   };
 }
 

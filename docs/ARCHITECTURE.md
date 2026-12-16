@@ -141,6 +141,13 @@ so it turns with the arm for free, plus two rings on the floor for where click t
 * **Latency**: the server stamps each frame. The client averages `receive time − t` each second.
   This assumes both clocks agree, which holds locally and is roughly true in production.
 
+**Recording files.** `lib/robot/recordingFile.ts` writes JSON (with a `format` and `version` header, so
+a later version can recognise and migrate old files) or CSV (opens in Excel or pandas). Angles are
+rounded to 0.01°, which keeps files about three times smaller. An imported file is untrusted input:
+every row goes through `parseFrame`, the same validation as the live stream, so bad values are
+clamped or rejected with a clear reason. Times are shifted to start at 0. The download is a `Blob` plus
+a temporary `<a download>` link (`lib/download.ts`), so no server is involved.
+
 ## 7. Pick & place
 
 `usePickAndPlace` is written as `async`/`await` over `usePoseAnimator`, so it reads like a robot program:

@@ -18,7 +18,7 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - Switching from Live to Manual keeps the arm where the stream left it
 - Live line chart of joint angles (last 10 seconds, sampled at 30 Hz, redrawn at 10 fps)
 - Incoming frames are validated and clamped before they reach the scene
-- **Record and replay**: capture up to 60 s of motion (live or manual), then play it back with a scrubber, 0.5× / 1× / 2× speed and loop
+- **Record and replay**: capture up to 60 s of motion (live or manual), then play it back with a scrubber, 0.5× / 1× / 2× speed and loop; export a take as JSON or CSV and import it again later (imports are validated and clamped like live frames)
 - **Click to inspect**: click a joint in the 3D view (or its name) to outline it in clay, highlight its slider and chart line, and show its angle and range
 - **Joint limit arcs**: each joint's allowed range drawn around it, turning clay within 10° of a limit
 - **Rotating gripper**: a fourth joint rolls the gripper about the forearm axis (±180°), streamed live like the others; three-joint streams still work (wrist defaults to 0)
@@ -32,7 +32,7 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Camera presets**: Iso, Front, Side and Top with smooth transitions, plus auto-rotate
 - **Dark mode**: header toggle; follows the system setting until you choose, remembers your choice, and the chart and 3D scene switch too (no flash on load)
 - **Event log**: connections, mode switches, limit warnings, poses and recordings, with timestamps
-- Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, straight-line jog paths, collision checks, the reach envelope, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
+- Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, straight-line jog paths, collision checks, the reach envelope, recording files, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
 
 ## Tech stack
 
@@ -108,13 +108,12 @@ robot-twin/
 - [x] **Live mode**: WebSocket server, `useJointStream`, Live/Manual toggle, status badge
 - [x] **Chart**: rolling 10 second buffer in Recharts
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
-- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope
+- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import
 - [ ] **Deploy**: web on Vercel, server on Render or Railway, set `NEXT_PUBLIC_WS_URL` to the `wss://` URL
 - [ ] **README polish**: demo link, GIF, short "what I learned" section
 
 ## Stretch ideas
 
-- Export and import recordings as JSON
 - Swap the primitives for a free glTF robot model
 
 ## Deployment notes

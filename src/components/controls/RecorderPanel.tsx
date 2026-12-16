@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * Record & replay panel: record button, play/pause, scrubber, speed and loop.
- * All the logic lives in useRecorder; this component only renders it.
+ * Record & replay panel: record button, play/pause, scrubber, speed and loop,
+ * plus export (JSON / CSV) and import. All the logic lives in useRecorder and
+ * lib/robot/recordingFile; this component only renders it.
  */
+import { useRef } from "react";
 import { MAX_RECORD_MS, type Recorder } from "@/hooks/useRecorder";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
@@ -11,8 +13,16 @@ import { fmtTime } from "@/lib/format";
 
 const SPEEDS = [0.5, 1, 2];
 
-export default function RecorderPanel({ rec }: { rec: Recorder }) {
+type Props = {
+  rec: Recorder;
+  onExport: (kind: "json" | "csv") => void;
+  /** Receives the chosen file; the dashboard reads, validates and loads it. */
+  onImport: (file: File) => void;
+};
+
+export default function RecorderPanel({ rec, onExport, onImport }: Props) {
   const recording = rec.state === "recording";
+  const fileInput = useRef<HTMLInputElement>(null);
   return (
     <Panel
       title="Record & replay"
@@ -54,6 +64,35 @@ export default function RecorderPanel({ rec }: { rec: Recorder }) {
               </Button>
             )}
             {rec.active && <Button onClick={rec.exit}>Exit replay</Button>}
+          </>
+        )}
+      </div>
+
+      {/* Files: a hidden <input type="file"> opened by a normal-looking button */}
+      <div className="flex flex-wrap items-center gap-2 border-t border-sand pt-3">
+        <Button onClick={() => fileInput.current?.click()} disabled={recording} className="!px-2.5 !py-1 text-xs">
+          Import…
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,.csv,application/json,text/csv"
+          aria-label="Import a recording"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onImport(file);
+            e.target.value = ""; // so choosing the same file again still fires onChange
+          }}
+        />
+        {rec.state === "ready" && (
+          <>
+            <Button onClick={() => onExport("json")} className="!px-2.5 !py-1 text-xs">
+              Export JSON
+            </Button>
+            <Button onClick={() => onExport("csv")} className="!px-2.5 !py-1 text-xs">
+              Export CSV
+            </Button>
           </>
         )}
       </div>

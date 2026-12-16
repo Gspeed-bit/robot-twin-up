@@ -43,6 +43,8 @@ import { useTheme } from "@/hooks/useTheme";
 import { LIMITS, READY, pickJoints, type JointName, type Joints } from "@/lib/robot/joints";
 import { nearLimitJoints, tipPosition, type Vec3 } from "@/lib/robot/kinematics";
 import { REACH_HOVER, solveReach } from "@/lib/robot/ik";
+import { fileName, parseRecording, toCSV, toJSON } from "@/lib/robot/recordingFile";
+import { downloadText } from "@/lib/download";
 import { PART_JOINT, describeCollision, findCollisions } from "@/lib/robot/collision";
 import { axisDelta, cartesianPath, graspPosition, poseGap, type Axis } from "@/lib/robot/jog";
 import type { CameraView } from "@/lib/scene/cameraViews";
@@ -172,6 +174,23 @@ export default function RobotTwinDashboard() {
     poses.animate("Jog", path, 50, linear);
   };
 
+  // ── Recording files ─────────────────────────────────────────────────────────
+  const exportRecording = (kind: "json" | "csv") => {
+    const name = fileName(kind);
+    if (kind === "json") downloadText(name, toJSON(rec.frames), "application/json");
+    else downloadText(name, toCSV(rec.frames), "text/csv");
+    log(`Exported ${rec.frames.length} frames to ${name}`, "success");
+  };
+
+  const importRecording = async (file: File) => {
+    if (file.size > 20_000_000) return log(`${file.name} is too big to be a recording`, "warn");
+    const result = parseRecording(await file.text());
+    if (!result.ok) return log(`Couldn't import ${file.name}: ${result.error}`, "warn");
+    poses.cancel();
+    rec.load(result.frames);
+    log(`Imported ${file.name} (${(result.frames[result.frames.length - 1].t / 1000).toFixed(1)} s, press Play)`, "success");
+  };
+
   const moveSlider = (j: JointName, deg: number) => {
     poses.cancel(); // touching a slider interrupts any animation (including pick & place)
     setManual((p) => ({ ...p, [j]: deg }));
@@ -221,8 +240,8 @@ export default function RobotTwinDashboard() {
 
   useEffect(() => {
     // `frames` is replaced once, when a recording finishes
-    if (rec.frames.length > 1) log(`Recorded ${(rec.duration / 1000).toFixed(1)} s (${rec.frames.length} frames)`, "success");
-  }, [rec.frames, rec.duration, log]);
+    if (rec.frames.length > 1 && rec.origin === "recorded") log(`Recorded ${(rec.duration / 1000).toFixed(1)} s (${rec.frames.length} frames)`, "success");
+  }, [rec.frames, rec.origin, rec.duration, log]);
 
   const prevPlaying = useRef(rec.playing);
   useEffect(() => {
@@ -319,7 +338,7 @@ export default function RobotTwinDashboard() {
             onDelete={saved.remove}
             disabled={rec.active}
           />
-          <RecorderPanel rec={rec} />
+          <RecorderPanel rec={rec} onExport={exportRecording} onImport={importRecording} />
           <EventLog entries={entries} onClear={clearLog} />
         </aside>
       </div>
