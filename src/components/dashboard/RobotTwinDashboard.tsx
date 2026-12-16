@@ -25,6 +25,7 @@ import PickPlacePanel from "@/components/controls/PickPlacePanel";
 import PosesPanel from "@/components/controls/PosesPanel";
 import RecorderPanel from "@/components/controls/RecorderPanel";
 import SceneToolbar from "@/components/scene/SceneToolbar";
+import CollisionBadge from "@/components/scene/CollisionBadge";
 import SelectedJointBadge from "@/components/scene/SelectedJointBadge";
 import EventLog from "@/components/telemetry/EventLog";
 import JointChart from "@/components/telemetry/JointChart";
@@ -42,6 +43,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { LIMITS, READY, pickJoints, type JointName, type Joints } from "@/lib/robot/joints";
 import { nearLimitJoints, tipPosition, type Vec3 } from "@/lib/robot/kinematics";
 import { REACH_HOVER, solveReach } from "@/lib/robot/ik";
+import { PART_JOINT, describeCollision, findCollisions } from "@/lib/robot/collision";
 import { axisDelta, cartesianPath, graspPosition, poseGap, type Axis } from "@/lib/robot/jog";
 import type { CameraView } from "@/lib/scene/cameraViews";
 
@@ -85,6 +87,8 @@ export default function RobotTwinDashboard() {
   const history = useJointHistory(joints); // rolling 10 s for the chart
   const tip = useMemo(() => tipPosition(joints), [joints]); // forward kinematics for telemetry
   const grasp = useMemo(() => graspPosition(joints), [joints]); // the point the jog panel moves
+  const collisions = useMemo(() => findCollisions(joints), [joints]); // arm vs floor, stand, box
+  const colliding = useMemo(() => [...new Set(collisions.map((c) => PART_JOINT[c.part]))], [collisions]);
 
   // ── Behaviours that drive the manual pose ──────────────────────────────────
   const poses = usePoseAnimator(joints, setManual);
@@ -200,6 +204,14 @@ export default function RobotTwinDashboard() {
     prevNear.current = near;
   }, [joints, log]);
 
+  // Log each new collision once, when it starts (not on every frame while it lasts)
+  const prevHits = useRef<string[]>([]);
+  useEffect(() => {
+    const hits = collisions.map(describeCollision);
+    for (const h of hits) if (!prevHits.current.includes(h)) log(`Collision: ${h}`, "warn");
+    prevHits.current = hits;
+  }, [collisions, log]);
+
   const prevRecState = useRef(rec.state);
   useEffect(() => {
     if (prevRecState.current !== rec.state && rec.state === "recording") log("Recording started");
@@ -233,6 +245,7 @@ export default function RobotTwinDashboard() {
             <RobotScene
               joints={joints}
               selected={selected}
+              colliding={colliding}
               onSelect={select}
               view={view}
               autoRotate={autoRotate}
@@ -260,6 +273,7 @@ export default function RobotTwinDashboard() {
                 }}
               />
             </div>
+            {collisions.length > 0 && <CollisionBadge messages={collisions.map(describeCollision)} />}
             {selected && <SelectedJointBadge joint={selected} angle={joints[selected]} onClear={() => setSelected(null)} />}
           </div>
 

@@ -19,6 +19,8 @@ export const ARM_COLORS = {
 };
 
 export const CLAY = Color3.FromHexString(ARM_COLORS.clay);
+/** Outline for parts that are colliding: a warm red, distinct from the clay selection outline. */
+export const DANGER = Color3.FromHexString("#d4473b");
 
 /**
  * @param shine  specular strength, 0 = matte

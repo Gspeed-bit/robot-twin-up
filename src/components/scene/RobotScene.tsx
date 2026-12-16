@@ -37,6 +37,8 @@ import { createTargetMarker, type TargetMarker } from "@/lib/scene/targetMarker"
 type Props = {
   joints: Joints;
   selected: JointName | null;
+  /** Joints whose parts are colliding with something; outlined in red. */
+  colliding: JointName[];
   onSelect: (joint: JointName | null) => void;
   /** Camera preset; `n` changes on every click so the same view can be re-applied. */
   view: { name: CameraView; n: number };
@@ -64,7 +66,7 @@ type SceneHandles = {
 };
 
 export default function RobotScene(props: Props) {
-  const { joints, selected, view, showLimits, theme, blocks, target } = props;
+  const { joints, selected, colliding, view, showLimits, theme, blocks, target } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handles = useRef<SceneHandles | null>(null);
   const cameraTarget = useRef<CameraTarget | null>(null);
@@ -94,7 +96,7 @@ export default function RobotScene(props: Props) {
     const p = latest.current;
     applyEnvironmentTheme(scene, env, p.theme);
     applyPose(rig, p.joints);
-    highlightJoint(rig, p.selected);
+    highlightJoint(rig, p.selected, p.colliding);
     updateLimitArcs(arcs, p.joints, p.selected, p.showLimits, THEME_COLORS[p.theme].arc);
     blockSim.sync(p.blocks);
     marker.show(p.target?.point ?? null, p.target?.reachable ?? false);
@@ -164,9 +166,9 @@ export default function RobotScene(props: Props) {
     const h = handles.current;
     if (!h) return;
     applyPose(h.rig, joints);
-    highlightJoint(h.rig, selected);
+    highlightJoint(h.rig, selected, colliding);
     updateLimitArcs(h.arcs, joints, selected, showLimits, THEME_COLORS[theme].arc);
-  }, [joints, selected, showLimits, theme]);
+  }, [joints, selected, colliding, showLimits, theme]);
 
   useEffect(() => {
     const h = handles.current;

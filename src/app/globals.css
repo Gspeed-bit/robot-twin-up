@@ -12,6 +12,7 @@
   --ink: #141413; /* primary text */
   --clay-dark: #c6613f; /* clay text on light */
   --olive-ink: #4f5e3a;
+  --danger: #c2392e; /* collisions */
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -24,6 +25,7 @@
   --ink: #f5f4ee;
   --clay-dark: #e8936f;
   --olive-ink: #aec092;
+  --danger: #ef7b6f;
   color-scheme: dark;
 }
 
@@ -40,6 +42,7 @@
   --color-sky: #6a9bcc;
   --color-olive: #788c5d;
   --color-olive-ink: var(--olive-ink);
+  --color-danger: var(--danger);
   --font-sans: var(--font-sans-ui);
   --font-serif: var(--font-serif-display);
   --font-mono: var(--font-mono-ui);

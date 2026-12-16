@@ -90,6 +90,7 @@ plinth ─ base (Y) ─ shoulder (Z) ─ elbow (Z) ─ wristMount ─ wrist (Y, 
 | `tipPosition` | Where's the gripper for these angles? (forward kinematics) | `lib/robot/kinematics.ts` |
 | `solveReach` | What angles reach this point? (inverse kinematics) | `lib/robot/ik.ts` |
 | `cartesianPath` | Which poses move the gripper in a straight line? (IK at each small step) | `lib/robot/jog.ts` |
+| `findCollisions` | Is any part of the arm inside the floor, stand or box? | `lib/robot/collision.ts` |
 | `sampleAt` | What was the pose at time t in a recording? (binary search + lerp) | `lib/robot/kinematics.ts` |
 | `easeInOut` | How do we make moves start and stop gently? | `lib/robot/kinematics.ts` |
 
@@ -112,6 +113,14 @@ instead of spinning.
 **Click to reach** is the same IK, aimed a little above the clicked point (`REACH_HOVER`) so the gripper
 hovers instead of hitting the surface. The floor and the stand carry `metadata.surface`, so the click
 handler knows a surface was hit and not the arm.
+
+**Collision warning in one paragraph.** Each link is modelled as a few spheres along its centre line,
+and each obstacle as a simple shape: the floor is a plane, the stand an upright cylinder, the box an
+axis-aligned box. A part collides when a sphere's centre is closer to a shape than its radius. That is
+a handful of `hypot` calls, cheap enough for every frame. The gripper uses tiny spheres because it is
+meant to get close to things (it grasps a block sitting on the stand). It only warns and never blocks:
+in Live mode the pose is the real robot's, so the twin's job is to show the danger. Tests check that
+no preset, no pick-and-place waypoint and ten minutes of the simulated stream ever trigger it.
 
 ## 6. Realtime and performance
 

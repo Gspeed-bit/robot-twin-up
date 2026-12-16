@@ -25,7 +25,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Rendering/outlineRenderer"; // side-effect import: enables mesh.renderOutline
-import { CLAY, type ArmMaterials } from "./materials";
+import { CLAY, DANGER, type ArmMaterials } from "./materials";
 import { type JointName, type Joints, toRad } from "@/lib/robot/joints";
 import { BLOCK_SIZE } from "@/lib/robot/workcell";
 
@@ -168,9 +168,17 @@ export function applyPose(rig: ArmRig, j: Joints) {
   rig.wrist.rotation.y = toRad(j.wrist);
 }
 
-/** Outlines the meshes of the selected joint (Babylon's built-in outline renderer). */
-export function highlightJoint(rig: ArmRig, selected: JointName | null) {
-  for (const [joint, meshes] of Object.entries(rig.meshesByJoint)) {
-    for (const m of meshes) m.renderOutline = joint === selected;
+/**
+ * Outlines the meshes of the selected joint in clay, and any colliding parts in red
+ * (Babylon's built-in outline renderer). A collision wins over the selection.
+ */
+export function highlightJoint(rig: ArmRig, selected: JointName | null, colliding: JointName[] = []) {
+  for (const [joint, meshes] of Object.entries(rig.meshesByJoint) as [JointName, Mesh[]][]) {
+    const hit = colliding.includes(joint);
+    for (const m of meshes) {
+      m.renderOutline = hit || joint === selected;
+      m.outlineColor = hit ? DANGER : CLAY;
+      m.outlineWidth = hit ? 0.04 : 0.025;
+    }
   }
 }
