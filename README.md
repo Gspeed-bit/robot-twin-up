@@ -34,6 +34,7 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Dark mode**: header toggle; follows the system setting until you choose, remembers your choice, and the chart and 3D scene switch too (no flash on load)
 - **Event log**: connections, mode switches, limit warnings, poses and recordings, with timestamps
 - **Accessible**: zero axe-core (WCAG 2.1 AA) violations in light and dark mode; text and buttons meet 4.5:1 contrast, a visible focus ring everywhere, the 3D view is in the Tab order (arrow keys orbit the camera), the mode switch works with arrow keys, the chart has a text alternative, collisions and status changes are announced, and reduced-motion settings are respected
+- **End-to-end tests and CI**: Playwright drives a real Chromium through the main journeys (sliders, live stream, pick & place, collisions, recording files, dark mode, an axe accessibility scan); GitHub Actions runs everything on every push
 - Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, straight-line jog paths, collision checks, the reach envelope, recording files, alarm bucketing, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
 
 ## Tech stack
@@ -55,7 +56,7 @@ pnpm install
 cp .env.example .env.local      # NEXT_PUBLIC_WS_URL=ws://localhost:8080
 
 # Two terminals
-pnpm server   # WebSocket server on :8080
+pnpm stream   # WebSocket server on :8080 (not "pnpm server": that is a built-in pnpm command)
 pnpm dev      # Next.js on :3000
 ```
 
@@ -64,10 +65,15 @@ Open http://localhost:3000, move the sliders, then switch to **Live**.
 | Script | What it does |
 | --- | --- |
 | `pnpm dev` | Next.js dev server |
-| `pnpm server` | WebSocket joint stream (`tsx server/index.ts`) |
+| `pnpm stream` | WebSocket joint stream (`tsx server/index.ts`) |
 | `pnpm test` | Vitest, once |
 | `pnpm build` / `pnpm start` | Production build and server |
 | `pnpm lint` | ESLint |
+| `pnpm typecheck` | TypeScript, no output files |
+| `pnpm e2e` | Playwright browser tests (builds and starts the app and the stream itself) |
+
+The first time you run `pnpm e2e`, download the browser with `pnpm exec playwright install chromium`.
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, type check, unit tests, build and the browser tests on every push and pull request.
 
 ## Project structure
 
@@ -110,7 +116,7 @@ robot-twin/
 - [x] **Live mode**: WebSocket server, `useJointStream`, Live/Manual toggle, status badge
 - [x] **Chart**: rolling 10 second buffer in Recharts
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
-- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass
+- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope, recording export/import, alarm history, accessibility pass, end-to-end tests + CI
 - [ ] **Deploy**: web on Vercel, server on Render or Railway, set `NEXT_PUBLIC_WS_URL` to the `wss://` URL
 - [ ] **README polish**: demo link, GIF, short "what I learned" section
 
@@ -121,7 +127,7 @@ robot-twin/
 ## Deployment notes
 
 - Vercel serverless functions cannot keep a WebSocket open, so the server runs separately.
-- On Render or Railway, start the server with `pnpm server`; the host provides `PORT`.
+- On Render or Railway, start the server with `pnpm stream`; the host provides `PORT`.
 - In production use `wss://` (secure WebSocket), or browsers on an https page will block the connection.
 - `NEXT_PUBLIC_WS_URL` is inlined at build time, so redeploy the web app after changing it.
 

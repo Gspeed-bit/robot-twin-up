@@ -205,6 +205,22 @@ Audited with axe-core against WCAG 2.1 AA in both themes: **0 violations**. What
 * IK round-trips
 * the work-cell layout: everything is reachable and blocks fit in the box
 * the simulated motion: it always stays inside the joint limits
+* straight-line jog paths, collision checks, the reach envelope, recording files and alarm bucketing
+
+`pnpm e2e` runs Playwright: a real Chromium against the production build and the real WebSocket
+server (the config starts both). The tests cover what a user does: move a slider and see the tip
+change, connect Live mode, run pick & place, force a collision, export a recording and import it
+back, keep dark mode across a reload, and an axe-core accessibility scan in both themes.
+
+* **Why both?** Unit tests prove the maths is right, fast (under a second). Browser tests prove the
+  pieces are wired together: a unit test can't notice that a button lost its click handler.
+* **No GPU in CI**: Chromium renders WebGL in software (SwiftShader), so Babylon.js runs headless.
+* **Debugging**: a failing test keeps a trace (DOM snapshots, network, console, step by step), and CI
+  uploads the HTML report as an artifact.
+* **CI** (`.github/workflows/ci.yml`): one job runs lint, type check, unit tests and the build; a second
+  runs the browser tests. A newer push cancels the older run.
+* Found while wiring this up: `pnpm server` is a built-in pnpm command that silently does nothing,
+  so the stream script is called `stream`.
 
 ## 10. Likely questions
 

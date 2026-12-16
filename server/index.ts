@@ -9,7 +9,7 @@
  *   {"t":1734350000000,"base":12.3,"shoulder":40.1,"elbow":-75.2,"wrist":30.0}
  * The client validates and clamps every frame (see parseFrame in src/lib/robot/joints.ts).
  *
- * Run: pnpm server   (PORT defaults to 8080; hosts usually set it for you)
+ * Run: pnpm stream   (PORT defaults to 8080; hosts usually set it for you)
  */
 import { WebSocketServer } from "ws";
 import { motionAt } from "./motion";
