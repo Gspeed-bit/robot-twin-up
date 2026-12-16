@@ -91,6 +91,7 @@ plinth ─ base (Y) ─ shoulder (Z) ─ elbow (Z) ─ wristMount ─ wrist (Y, 
 | `solveReach` | What angles reach this point? (inverse kinematics) | `lib/robot/ik.ts` |
 | `cartesianPath` | Which poses move the gripper in a straight line? (IK at each small step) | `lib/robot/jog.ts` |
 | `findCollisions` | Is any part of the arm inside the floor, stand or box? | `lib/robot/collision.ts` |
+| `reachProfile` | How far can the gripper reach at each height? (the workspace shape) | `lib/robot/envelope.ts` |
 | `sampleAt` | What was the pose at time t in a recording? (binary search + lerp) | `lib/robot/kinematics.ts` |
 | `easeInOut` | How do we make moves start and stop gently? | `lib/robot/kinematics.ts` |
 
@@ -121,6 +122,13 @@ a handful of `hypot` calls, cheap enough for every frame. The gripper uses tiny 
 meant to get close to things (it grasps a block sitting on the stand). It only warns and never blocks:
 in Live mode the pose is the real robot's, so the twin's job is to show the danger. Tests check that
 no preset, no pick-and-place waypoint and ten minutes of the simulated stream ever trigger it.
+
+**Reach envelope in one paragraph.** The base turns all the way round, so the workspace is one 2D shape
+(reach vs height) swept around the base axis. `reachProfile` finds that shape with the same IK solver
+the arm uses: for every height, scan outward for the nearest and farthest reachable distance, then
+sharpen each edge by bisection. Using IK (not a formula) means the picture can never disagree with
+click to reach or jog. It takes ~10 ms, once. The scene draws it as a ribbon parented to the base node,
+so it turns with the arm for free, plus two rings on the floor for where click to reach works.
 
 ## 6. Realtime and performance
 

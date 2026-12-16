@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Buttons over the 3D view: camera presets, auto-rotate and the limit-arc toggle.
+ * Buttons over the 3D view: camera presets, auto-rotate, and toggles for the
+ * limit arcs, the reach envelope and click-to-reach mode.
  */
 import { CAMERA_VIEWS, type CameraView } from "@/lib/scene/cameraViews";
 
@@ -11,13 +12,25 @@ type Props = {
   onAutoRotate: (on: boolean) => void;
   showLimits: boolean;
   onShowLimits: (on: boolean) => void;
+  showEnvelope: boolean;
+  onShowEnvelope: (on: boolean) => void;
   reachMode: boolean;
   onReachMode: (on: boolean) => void;
 };
 
 const pill = "rounded-sm px-2.5 py-1 text-xs transition";
 
-export default function SceneToolbar({ onView, autoRotate, onAutoRotate, showLimits, onShowLimits, reachMode, onReachMode }: Props) {
+export default function SceneToolbar({
+  onView,
+  autoRotate,
+  onAutoRotate,
+  showLimits,
+  onShowLimits,
+  showEnvelope,
+  onShowEnvelope,
+  reachMode,
+  onReachMode,
+}: Props) {
   return (
     <div className="pointer-events-auto flex flex-wrap items-center gap-2">
       <div className="inline-flex rounded-sm border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
@@ -41,6 +54,14 @@ export default function SceneToolbar({ onView, autoRotate, onAutoRotate, showLim
           className={`${pill} ${showLimits ? "bg-clay/10 text-clay-dark" : "text-slate hover:bg-cream hover:text-ink"}`}
         >
           ◠ Limits
+        </button>
+        <button
+          aria-pressed={showEnvelope}
+          onClick={() => onShowEnvelope(!showEnvelope)}
+          title="Show how far the gripper can reach"
+          className={`${pill} ${showEnvelope ? "bg-sky/15 text-sky" : "text-slate hover:bg-cream hover:text-ink"}`}
+        >
+          ◌ Envelope
         </button>
         <button
           aria-pressed={reachMode}

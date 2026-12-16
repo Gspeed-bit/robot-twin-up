@@ -68,6 +68,7 @@ export default function RobotTwinDashboard() {
   const [view, setView] = useState<{ name: CameraView; n: number }>({ name: "iso", n: 0 });
   const [autoRotate, setAutoRotate] = useState(false);
   const [showLimits, setShowLimits] = useState(true);
+  const [showEnvelope, setShowEnvelope] = useState(false); // reach envelope overlay
   const [reachMode, setReachMode] = useState(false); // "click to reach"
   const [target, setTarget] = useState<{ point: Vec3; reachable: boolean } | null>(null);
 
@@ -250,6 +251,7 @@ export default function RobotTwinDashboard() {
               view={view}
               autoRotate={autoRotate}
               showLimits={showLimits}
+              showEnvelope={showEnvelope}
               theme={theme}
               grip={pick.grip}
               blocks={pick.blocks}
@@ -265,6 +267,8 @@ export default function RobotTwinDashboard() {
                 onAutoRotate={setAutoRotate}
                 showLimits={showLimits}
                 onShowLimits={setShowLimits}
+                showEnvelope={showEnvelope}
+                onShowEnvelope={setShowEnvelope}
                 reachMode={reachMode}
                 onReachMode={(on) => {
                   setReachMode(on);

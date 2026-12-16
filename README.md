@@ -26,12 +26,13 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Click to reach**: turn it on in the 3D toolbar and click the floor or stand; the arm solves inverse kinematics for that point and moves there (a green marker if it can, a clay one if it's out of reach)
 - **Cartesian jog**: X, Y and Z buttons move the gripper in a straight line by 0.1, 0.25 or 0.5, like the jog keys on a real teach pendant; moves that leave the reach or hit the floor are refused
 - **Collision warning**: if the upper arm, forearm or gripper overlaps the floor, the stand or the box, that part is outlined in red, a warning appears in the 3D view and the event log records it
+- **Reach envelope**: an "Envelope" toggle draws the arm's workspace: a shaded cross-section that turns with the base, and two rings on the floor marking where the gripper can reach
 - **Poses**: Home, Ready, Pick, Place, Twist and Wave presets with eased motion, plus your own saved poses (kept in localStorage)
 - **Telemetry**: messages per second, mean latency, fingertip x/y/z from forward kinematics, and connection uptime
 - **Camera presets**: Iso, Front, Side and Top with smooth transitions, plus auto-rotate
 - **Dark mode**: header toggle; follows the system setting until you choose, remembers your choice, and the chart and 3D scene switch too (no flash on load)
 - **Event log**: connections, mode switches, limit warnings, poses and recordings, with timestamps
-- Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, straight-line jog paths, collision checks, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
+- Unit tests with Vitest for the joint maths, kinematics, inverse kinematics, straight-line jog paths, collision checks, the reach envelope, the work-cell layout and the simulated motion (forward kinematics cross-checked against Babylon's own scene graph)
 
 ## Tech stack
 
@@ -107,7 +108,7 @@ robot-twin/
 - [x] **Live mode**: WebSocket server, `useJointStream`, Live/Manual toggle, status badge
 - [x] **Chart**: rolling 10 second buffer in Recharts
 - [x] **Tests**: Vitest for `clamp`, `toRad`, `parseFrame`, `pushFrame`, kinematics and interpolation
-- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning
+- [x] **UI features**: record/replay, click to inspect, limit arcs, poses, telemetry, camera presets, event log, click to reach, Cartesian jog, collision warning, reach envelope
 - [ ] **Deploy**: web on Vercel, server on Render or Railway, set `NEXT_PUBLIC_WS_URL` to the `wss://` URL
 - [ ] **README polish**: demo link, GIF, short "what I learned" section
 

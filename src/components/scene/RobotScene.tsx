@@ -33,6 +33,7 @@ import type { JointName, Joints } from "@/lib/robot/joints";
 import type { BlockState } from "@/lib/robot/workcell";
 import type { Vec3 } from "@/lib/robot/kinematics";
 import { createTargetMarker, type TargetMarker } from "@/lib/scene/targetMarker";
+import { createEnvelopeOverlay, type EnvelopeOverlay } from "@/lib/scene/envelopeOverlay";
 
 type Props = {
   joints: Joints;
@@ -44,6 +45,8 @@ type Props = {
   view: { name: CameraView; n: number };
   autoRotate: boolean;
   showLimits: boolean;
+  /** Draw the reach envelope (workspace outline). */
+  showEnvelope: boolean;
   theme: Theme;
   /** Gripper target: 0 open, 1 closed. */
   grip: number;
@@ -63,10 +66,11 @@ type SceneHandles = {
   arcs: LimitArcs;
   blocks: BlockSimulator;
   marker: TargetMarker;
+  envelope: EnvelopeOverlay;
 };
 
 export default function RobotScene(props: Props) {
-  const { joints, selected, colliding, view, showLimits, theme, blocks, target } = props;
+  const { joints, selected, colliding, view, showLimits, showEnvelope, theme, blocks, target } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handles = useRef<SceneHandles | null>(null);
   const cameraTarget = useRef<CameraTarget | null>(null);
@@ -90,7 +94,8 @@ export default function RobotScene(props: Props) {
     buildWorkcell(scene, mats, env.shadows);
     const blockSim = new BlockSimulator(scene, env.shadows, rig.wrist);
     const marker = createTargetMarker(scene);
-    handles.current = { scene, env, rig, arcs, blocks: blockSim, marker };
+    const envelope = createEnvelopeOverlay(scene, rig.base, rig.base.position.y);
+    handles.current = { scene, env, rig, arcs, blocks: blockSim, marker, envelope };
 
     // Apply the initial props
     const p = latest.current;
@@ -100,6 +105,7 @@ export default function RobotScene(props: Props) {
     updateLimitArcs(arcs, p.joints, p.selected, p.showLimits, THEME_COLORS[p.theme].arc);
     blockSim.sync(p.blocks);
     marker.show(p.target?.point ?? null, p.target?.reachable ?? false);
+    envelope.setVisible(p.showEnvelope);
 
     // Clicks: in reach mode, a click on the floor or the stand sets a target for the arm.
     // Otherwise, click a joint to select it, or empty space to clear the selection.
@@ -174,6 +180,10 @@ export default function RobotScene(props: Props) {
     const h = handles.current;
     if (h) applyEnvironmentTheme(h.scene, h.env, theme);
   }, [theme]);
+
+  useEffect(() => {
+    handles.current?.envelope.setVisible(showEnvelope);
+  }, [showEnvelope]);
 
   useEffect(() => {
     handles.current?.blocks.sync(blocks);
