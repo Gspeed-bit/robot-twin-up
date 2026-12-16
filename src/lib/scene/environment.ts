@@ -50,7 +50,7 @@ export function createEnvironment(scene: Scene, canvas: HTMLCanvasElement): Envi
   const floorMat = createMaterial(scene, "floorMat", "#e8e6dc", 0);
   floor.material = floorMat;
   floor.receiveShadows = true;
-  floor.isPickable = false;
+  floor.metadata = { surface: "floor" }; // clickable target for "click to reach"
 
   const grid = buildGrid(scene);
   return { camera, hemi, shadows, floorMat, grid };

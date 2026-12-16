@@ -13,6 +13,9 @@
 import { ARM, type Vec3 } from "./kinematics";
 import { LIMITS, type Joints } from "./joints";
 
+/** How far above a clicked surface the gripper aims, so it hovers instead of hitting it. */
+export const REACH_HOVER = 0.15;
+
 /** Distance from the elbow axis to the middle of the gripper pads (where an object is held). */
 export const GRASP_LENGTH = 1.5 + 0.62;
 

@@ -31,6 +31,8 @@ import { CAMERA_VIEWS, type CameraView } from "@/lib/scene/cameraViews";
 import { THEME_COLORS, type Theme } from "@/lib/theme";
 import type { JointName, Joints } from "@/lib/robot/joints";
 import type { BlockState } from "@/lib/robot/workcell";
+import type { Vec3 } from "@/lib/robot/kinematics";
+import { createTargetMarker, type TargetMarker } from "@/lib/scene/targetMarker";
 
 type Props = {
   joints: Joints;
@@ -44,6 +46,11 @@ type Props = {
   /** Gripper target: 0 open, 1 closed. */
   grip: number;
   blocks: BlockState[];
+  /** "Click to reach" mode: clicks on the floor or stand set a target instead of selecting. */
+  reachMode: boolean;
+  onReachTarget: (point: Vec3) => void;
+  /** Where to draw the target marker, and whether the arm can reach it. */
+  target: { point: Vec3; reachable: boolean } | null;
 };
 
 /** Handles to the parts of the scene the update effects need. */
@@ -53,10 +60,11 @@ type SceneHandles = {
   rig: ArmRig;
   arcs: LimitArcs;
   blocks: BlockSimulator;
+  marker: TargetMarker;
 };
 
 export default function RobotScene(props: Props) {
-  const { joints, selected, view, showLimits, theme, blocks } = props;
+  const { joints, selected, view, showLimits, theme, blocks, target } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handles = useRef<SceneHandles | null>(null);
   const cameraTarget = useRef<CameraTarget | null>(null);
@@ -79,7 +87,8 @@ export default function RobotScene(props: Props) {
     const arcs = buildLimitArcs(scene, rig);
     buildWorkcell(scene, mats, env.shadows);
     const blockSim = new BlockSimulator(scene, env.shadows, rig.wrist);
-    handles.current = { scene, env, rig, arcs, blocks: blockSim };
+    const marker = createTargetMarker(scene);
+    handles.current = { scene, env, rig, arcs, blocks: blockSim, marker };
 
     // Apply the initial props
     const p = latest.current;
@@ -88,16 +97,25 @@ export default function RobotScene(props: Props) {
     highlightJoint(rig, p.selected);
     updateLimitArcs(arcs, p.joints, p.selected, p.showLimits, THEME_COLORS[p.theme].arc);
     blockSim.sync(p.blocks);
+    marker.show(p.target?.point ?? null, p.target?.reachable ?? false);
 
-    // Click a joint to select it; click empty space to clear. Hovering a joint shows a pointer cursor.
+    // Clicks: in reach mode, a click on the floor or the stand sets a target for the arm.
+    // Otherwise, click a joint to select it, or empty space to clear the selection.
+    // Babylon tells us which mesh was hit; the mesh's metadata says what it is.
     scene.onPointerObservable.add((info) => {
       if (info.type === PointerEventTypes.POINTERTAP) {
-        // A "tap" is a click without a drag, so orbiting the camera doesn't change the selection
-        const joint = (info.pickInfo?.pickedMesh?.metadata?.joint ?? null) as JointName | null;
-        latest.current.onSelect(joint);
+        // A "tap" is a click without a drag, so orbiting the camera doesn't count as a click
+        const mesh = info.pickInfo?.pickedMesh;
+        const point = info.pickInfo?.pickedPoint;
+        if (latest.current.reachMode && mesh?.metadata?.surface && point) {
+          latest.current.onReachTarget({ x: point.x, y: point.y, z: point.z });
+          return;
+        }
+        latest.current.onSelect((mesh?.metadata?.joint ?? null) as JointName | null);
       } else if (info.type === PointerEventTypes.POINTERMOVE) {
-        const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => !!m.metadata?.joint);
-        canvas.style.cursor = hit?.hit ? "pointer" : "grab";
+        const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => !!m.metadata?.joint || !!m.metadata?.surface);
+        const meta = hit?.pickedMesh?.metadata;
+        canvas.style.cursor = meta?.joint ? "pointer" : latest.current.reachMode && meta?.surface ? "crosshair" : "grab";
       }
     });
 
@@ -158,6 +176,10 @@ export default function RobotScene(props: Props) {
   useEffect(() => {
     handles.current?.blocks.sync(blocks);
   }, [blocks]);
+
+  useEffect(() => {
+    handles.current?.marker.show(target?.point ?? null, target?.reachable ?? false);
+  }, [target]);
 
   useEffect(() => {
     if (view.n === 0) return; // the initial view is set when the camera is created

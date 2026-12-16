@@ -21,7 +21,7 @@ export function buildWorkcell(scene: Scene, mats: ArmMaterials, shadows: ShadowG
   const standTop = MeshBuilder.CreateCylinder("standTop", { height: 0.03, diameter: 0.56, tessellation: 48 }, scene);
   standTop.position.set(STAND.x, STAND.height + 0.015, STAND.z);
   standTop.material = mats.graphite;
-  standTop.isPickable = false;
+  standTop.metadata = { surface: "stand" }; // clickable target for "click to reach"
 
   // Box: a floor and four walls, open at the top
   const box = new TransformNode("box", scene);

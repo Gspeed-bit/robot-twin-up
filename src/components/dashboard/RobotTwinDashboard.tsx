@@ -39,7 +39,8 @@ import { useSavedPoses } from "@/hooks/useSavedPoses";
 import { useTheme } from "@/hooks/useTheme";
 
 import { LIMITS, READY, pickJoints, type JointName, type Joints } from "@/lib/robot/joints";
-import { nearLimitJoints, tipPosition } from "@/lib/robot/kinematics";
+import { nearLimitJoints, tipPosition, type Vec3 } from "@/lib/robot/kinematics";
+import { REACH_HOVER, solveReach } from "@/lib/robot/ik";
 import type { CameraView } from "@/lib/scene/cameraViews";
 
 /*
@@ -63,6 +64,8 @@ export default function RobotTwinDashboard() {
   const [view, setView] = useState<{ name: CameraView; n: number }>({ name: "iso", n: 0 });
   const [autoRotate, setAutoRotate] = useState(false);
   const [showLimits, setShowLimits] = useState(true);
+  const [reachMode, setReachMode] = useState(false); // "click to reach"
+  const [target, setTarget] = useState<{ point: Vec3; reachable: boolean } | null>(null);
 
   const { entries, log, clear: clearLog } = useEventLog();
   const { theme, toggle: toggleTheme } = useTheme();
@@ -121,6 +124,26 @@ export default function RobotTwinDashboard() {
     },
     [selected, log],
   );
+
+  /**
+   * Click to reach: aim the gripper a little above the clicked point.
+   * Inverse kinematics gives the joint angles; if there is no solution
+   * (too far, too close, or past a joint limit) the arm stays put and we say so.
+   */
+  const reachTo = (point: Vec3) => {
+    if (pick.busy) return; // don't fight the pick & place sequence
+    const aim = { ...point, y: point.y + REACH_HOVER };
+    const pose = solveReach(aim, joints.wrist);
+    setTarget({ point, reachable: !!pose });
+    const where = `(${point.x.toFixed(2)}, ${point.y.toFixed(2)}, ${point.z.toFixed(2)})`;
+    if (!pose) {
+      log(`Can't reach ${where}: out of range or past a joint limit`, "warn");
+      return;
+    }
+    takeControl();
+    poses.animate("Reach target", [pose], 1000);
+    log(`Reaching for ${where}`);
+  };
 
   const moveSlider = (j: JointName, deg: number) => {
     poses.cancel(); // touching a slider interrupts any animation (including pick & place)
@@ -195,6 +218,9 @@ export default function RobotTwinDashboard() {
               theme={theme}
               grip={pick.grip}
               blocks={pick.blocks}
+              reachMode={reachMode}
+              onReachTarget={reachTo}
+              target={reachMode ? target : null}
             />
             {/* Overlays: pointer-events-none on the wrapper lets drags reach the canvas */}
             <div className="pointer-events-none absolute inset-x-3 top-3 flex justify-end">
@@ -204,6 +230,12 @@ export default function RobotTwinDashboard() {
                 onAutoRotate={setAutoRotate}
                 showLimits={showLimits}
                 onShowLimits={setShowLimits}
+                reachMode={reachMode}
+                onReachMode={(on) => {
+                  setReachMode(on);
+                  setTarget(null);
+                  if (on) log("Click to reach: click the floor or the stand");
+                }}
               />
             </div>
             {selected && <SelectedJointBadge joint={selected} angle={joints[selected]} onClear={() => setSelected(null)} />}

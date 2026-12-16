@@ -26,6 +26,10 @@ describe("solveReach", () => {
     expect(pose.elbow).toBeLessThan(0);
     expect(Math.abs(pose.shoulder + pose.elbow)).toBeGreaterThan(90); // forearm below horizontal
   });
+  it("can reach down to the floor in front of the robot", () => {
+    expect(solveReach({ x: 2.5, y: 0.15, z: 0 })).not.toBeNull();
+    expect(solveReach({ x: -1.5, y: 0.15, z: 2.0 })).not.toBeNull();
+  });
   it("returns null out of reach", () => {
     expect(solveReach({ x: 10, y: 1, z: 0 })).toBeNull();
   });

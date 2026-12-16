@@ -11,11 +11,13 @@ type Props = {
   onAutoRotate: (on: boolean) => void;
   showLimits: boolean;
   onShowLimits: (on: boolean) => void;
+  reachMode: boolean;
+  onReachMode: (on: boolean) => void;
 };
 
 const pill = "rounded-sm px-2.5 py-1 text-xs transition";
 
-export default function SceneToolbar({ onView, autoRotate, onAutoRotate, showLimits, onShowLimits }: Props) {
+export default function SceneToolbar({ onView, autoRotate, onAutoRotate, showLimits, onShowLimits, reachMode, onReachMode }: Props) {
   return (
     <div className="pointer-events-auto flex flex-wrap items-center gap-2">
       <div className="inline-flex rounded-sm border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
@@ -39,6 +41,14 @@ export default function SceneToolbar({ onView, autoRotate, onAutoRotate, showLim
           className={`${pill} ${showLimits ? "bg-clay/10 text-clay-dark" : "text-slate hover:bg-cream hover:text-ink"}`}
         >
           ◠ Limits
+        </button>
+        <button
+          aria-pressed={reachMode}
+          onClick={() => onReachMode(!reachMode)}
+          title="Click the floor or the stand to send the gripper there"
+          className={`${pill} ${reachMode ? "bg-clay/10 text-clay-dark" : "text-slate hover:bg-cream hover:text-ink"}`}
+        >
+          ⌖ Click to reach
         </button>
       </div>
     </div>
