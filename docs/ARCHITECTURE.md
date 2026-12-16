@@ -148,6 +148,13 @@ every row goes through `parseFrame`, the same validation as the live stream, so 
 clamped or rejected with a clear reason. Times are shifted to start at 0. The download is a `Blob` plus
 a temporary `<a download>` link (`lib/download.ts`), so no server is involved.
 
+**Alarm history.** Every place that logs a warning also calls `raise(kind, source)` (`hooks/useAlarms.ts`).
+The alarms are a plain timestamped list. `bucketAlarms` in `lib/robot/alarms.ts` counts them per kind in
+one-minute buckets for a stacked Recharts bar chart, and `topSource` names the noisiest joint or part.
+Keeping raw events and computing the chart from them means a new view (per hour, per joint) is a
+new pure function, not a new data store. Reading the clock during render isn't allowed in React 19,
+so the chart's "now" lives in state and a 5 s timer moves it forward.
+
 ## 7. Pick & place
 
 `usePickAndPlace` is written as `async`/`await` over `usePoseAnimator`, so it reads like a robot program:

@@ -27,10 +27,12 @@ import RecorderPanel from "@/components/controls/RecorderPanel";
 import SceneToolbar from "@/components/scene/SceneToolbar";
 import CollisionBadge from "@/components/scene/CollisionBadge";
 import SelectedJointBadge from "@/components/scene/SelectedJointBadge";
+import AlarmHistory from "@/components/telemetry/AlarmHistory";
 import EventLog from "@/components/telemetry/EventLog";
 import JointChart from "@/components/telemetry/JointChart";
 import TelemetryCards from "@/components/telemetry/TelemetryCards";
 
+import { useAlarms } from "@/hooks/useAlarms";
 import { useEventLog } from "@/hooks/useEventLog";
 import { useJointHistory } from "@/hooks/useJointHistory";
 import { useJointStream } from "@/hooks/useJointStream";
@@ -75,6 +77,7 @@ export default function RobotTwinDashboard() {
   const [target, setTarget] = useState<{ point: Vec3; reachable: boolean } | null>(null);
 
   const { entries, log, clear: clearLog } = useEventLog();
+  const { alarms, raise, clear: clearAlarms } = useAlarms(); // warnings, counted for the alarm chart
   const { theme, toggle: toggleTheme } = useTheme();
 
   // ── Where the pose comes from (see the priority list at the top) ────────────
@@ -148,6 +151,7 @@ export default function RobotTwinDashboard() {
     const where = `(${point.x.toFixed(2)}, ${point.y.toFixed(2)}, ${point.z.toFixed(2)})`;
     if (!pose) {
       log(`Can't reach ${where}: out of range or past a joint limit`, "warn");
+      raise("reach", "click to reach");
       return;
     }
     takeControl();
@@ -167,6 +171,7 @@ export default function RobotTwinDashboard() {
     const path = cartesianPath(joints, axisDelta(axis, dir, size));
     if (!path) {
       log(`Can't jog ${axis.toUpperCase()}${dir > 0 ? "+" : "−"} ${size}: out of reach, past a limit or into the floor`, "warn");
+      raise("reach", "jog");
       return;
     }
     takeControl();
@@ -208,8 +213,11 @@ export default function RobotTwinDashboard() {
     if (mode !== "live") return;
     if (status === "open") log("Connected to the joint stream", "success");
     else if (status === "connecting" && was === "closed") log("Connecting to the joint stream…");
-    else if (status === "closed" && was === "open") log("Stream disconnected, retrying", "warn");
-  }, [status, mode, log]);
+    else if (status === "closed" && was === "open") {
+      log("Stream disconnected, retrying", "warn");
+      raise("stream", "stream");
+    }
+  }, [status, mode, log, raise]);
 
   const prevNear = useRef<JointName[]>([]);
   useEffect(() => {
@@ -219,18 +227,23 @@ export default function RobotTwinDashboard() {
         const [min, max] = LIMITS[j];
         const edge = joints[j] > 0 ? max : min;
         log(`${capitalize(j)} near its ${edge}° limit (${joints[j].toFixed(0)}°)`, "warn");
+        raise("limit", j);
       }
     }
     prevNear.current = near;
-  }, [joints, log]);
+  }, [joints, log, raise]);
 
   // Log each new collision once, when it starts (not on every frame while it lasts)
   const prevHits = useRef<string[]>([]);
   useEffect(() => {
     const hits = collisions.map(describeCollision);
-    for (const h of hits) if (!prevHits.current.includes(h)) log(`Collision: ${h}`, "warn");
+    for (const h of hits) {
+      if (prevHits.current.includes(h)) continue;
+      log(`Collision: ${h}`, "warn");
+      raise("collision", h.split(" hits")[0]); // count by part: "gripper", "forearm"…
+    }
     prevHits.current = hits;
-  }, [collisions, log]);
+  }, [collisions, log, raise]);
 
   const prevRecState = useRef(rec.state);
   useEffect(() => {
@@ -339,6 +352,7 @@ export default function RobotTwinDashboard() {
             disabled={rec.active}
           />
           <RecorderPanel rec={rec} onExport={exportRecording} onImport={importRecording} />
+          <AlarmHistory alarms={alarms} onClear={clearAlarms} theme={theme} />
           <EventLog entries={entries} onClear={clearLog} />
         </aside>
       </div>
