@@ -1,0 +1,43 @@
+"use client";
+
+import { CAMERA_VIEWS, type CameraView } from "@/lib/camera";
+
+type Props = {
+  onView: (v: CameraView) => void;
+  autoRotate: boolean;
+  onAutoRotate: (on: boolean) => void;
+  showLimits: boolean;
+  onShowLimits: (on: boolean) => void;
+};
+
+const pill = "rounded-md px-2.5 py-1 text-xs transition";
+
+export default function SceneToolbar({ onView, autoRotate, onAutoRotate, showLimits, onShowLimits }: Props) {
+  return (
+    <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+      <div className="inline-flex rounded-lg border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
+        {(Object.keys(CAMERA_VIEWS) as CameraView[]).map((v) => (
+          <button key={v} onClick={() => onView(v)} className={`${pill} text-slate hover:bg-cream hover:text-ink`}>
+            {CAMERA_VIEWS[v].label}
+          </button>
+        ))}
+      </div>
+      <div className="inline-flex rounded-lg border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
+        <button
+          aria-pressed={autoRotate}
+          onClick={() => onAutoRotate(!autoRotate)}
+          className={`${pill} ${autoRotate ? "bg-clay/10 text-clay-dark" : "text-slate hover:bg-cream hover:text-ink"}`}
+        >
+          ⟳ Auto-rotate
+        </button>
+        <button
+          aria-pressed={showLimits}
+          onClick={() => onShowLimits(!showLimits)}
+          className={`${pill} ${showLimits ? "bg-clay/10 text-clay-dark" : "text-slate hover:bg-cream hover:text-ink"}`}
+        >
+          ◠ Limits
+        </button>
+      </div>
+    </div>
+  );
+}

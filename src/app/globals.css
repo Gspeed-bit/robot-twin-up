@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/* Warm palette in the spirit of Claude's interface. Light and dark values live in
+   plain CSS variables; the Tailwind colours point at them so one class works in both. */
+:root {
+  --ivory: #faf9f5; /* page */
+  --surface: #ffffff; /* cards */
+  --cream: #f0eee6; /* wells, hovers */
+  --sand: #e8e6dc; /* borders, tracks */
+  --stone: #b0aea5; /* faint text */
+  --slate: #5e5d59; /* secondary text */
+  --ink: #141413; /* primary text */
+  --clay-dark: #c6613f; /* clay text on light */
+  --olive-ink: #4f5e3a;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --ivory: #1f1e1d;
+  --surface: #2a2927;
+  --cream: #33322f;
+  --sand: #42413d;
+  --stone: #85837c;
+  --slate: #b0aea5;
+  --ink: #f5f4ee;
+  --clay-dark: #e8936f;
+  --olive-ink: #aec092;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ivory: var(--ivory);
+  --color-surface: var(--surface);
+  --color-cream: var(--cream);
+  --color-sand: var(--sand);
+  --color-stone: var(--stone);
+  --color-slate: var(--slate);
+  --color-ink: var(--ink);
+  --color-clay: #d97757;
+  --color-clay-dark: var(--clay-dark);
+  --color-sky: #6a9bcc;
+  --color-olive: #788c5d;
+  --color-olive-ink: var(--olive-ink);
+  --font-sans: var(--font-sans-ui);
+  --font-serif: var(--font-serif-display);
+  --font-mono: var(--font-mono-ui);
+}
+
+body {
+  transition: background-color 0.2s ease, color 0.2s ease;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans-ui), system-ui, sans-serif;
+}
+
+/* Sliders: sand track, coloured fill up to the thumb (set --c and --pct inline) */
+input[type="range"] {
+  --c: var(--color-clay);
+  --pct: 50%;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--c) var(--pct), var(--color-sand) var(--pct));
+  cursor: pointer;
+}
+input[type="range"]:disabled {
+  cursor: default;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--c);
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.15);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--c);
+}
+input[type="range"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--c) 40%, transparent);
+  outline-offset: 4px;
+}

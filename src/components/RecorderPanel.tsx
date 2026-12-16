@@ -1,0 +1,101 @@
+"use client";
+
+import { MAX_RECORD_MS, type Recorder } from "@/hooks/useRecorder";
+import { Button, Panel, fmtTime } from "./ui";
+
+const SPEEDS = [0.5, 1, 2];
+
+export default function RecorderPanel({ rec }: { rec: Recorder }) {
+  const recording = rec.state === "recording";
+  return (
+    <Panel
+      title="Record & replay"
+      action={
+        recording ? (
+          <span className="inline-flex items-center gap-2 font-mono text-xs text-clay-dark">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-clay" />
+            REC {fmtTime(rec.elapsed)}
+          </span>
+        ) : rec.state === "ready" ? (
+          <span className="flex items-center gap-3">
+            <span className="font-mono text-xs text-slate">{rec.frames.length} frames</span>
+            <Button onClick={rec.clear} className="!px-2 !py-0.5 text-xs">
+              Clear
+            </Button>
+          </span>
+        ) : null
+      }
+    >
+      <div className="flex flex-wrap gap-2">
+        {recording ? (
+          <Button variant="primary" onClick={rec.stopRecording}>
+            <span className="h-2.5 w-2.5 rounded-[2px] bg-white" /> Stop
+          </Button>
+        ) : (
+          <Button onClick={rec.startRecording}>
+            <span className="h-2.5 w-2.5 rounded-full bg-clay" /> {rec.state === "ready" ? "Record again" : "Record"}
+          </Button>
+        )}
+        {rec.state === "ready" && (
+          <>
+            {rec.playing ? (
+              <Button variant="soft" onClick={rec.pause}>
+                ❚❚ Pause
+              </Button>
+            ) : (
+              <Button variant="soft" onClick={rec.play}>
+                ▶ Play
+              </Button>
+            )}
+            {rec.active && <Button onClick={rec.exit}>Exit replay</Button>}
+          </>
+        )}
+      </div>
+
+      {rec.state === "ready" ? (
+        <>
+          <div className="flex flex-col gap-1">
+            <input
+              type="range"
+              aria-label="Replay position"
+              min={0}
+              max={rec.duration}
+              step={1}
+              value={rec.position}
+              onChange={(e) => rec.seek(Number(e.target.value))}
+              className="w-full"
+              style={{ "--pct": `${rec.duration ? (rec.position / rec.duration) * 100 : 0}%` } as React.CSSProperties}
+            />
+            <div className="flex justify-between font-mono text-[11px] text-slate">
+              <span>{fmtTime(rec.position)}</span>
+              <span>{fmtTime(rec.duration)}</span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <div className="inline-flex rounded-lg bg-cream p-0.5">
+              {SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => rec.setSpeed(s)}
+                  className={`rounded-md px-2.5 py-1 font-mono text-xs ${rec.speed === s ? "bg-surface text-ink shadow-sm" : "text-slate"}`}
+                >
+                  {s}×
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate">
+              <input type="checkbox" checked={rec.loop} onChange={(e) => rec.setLoop(e.target.checked)} />
+              Loop
+            </label>
+          </div>
+        </>
+      ) : (
+        !recording && (
+          <p className="text-xs leading-relaxed text-slate">
+            Captures whatever the arm does, live or manual, at 30 Hz for up to {MAX_RECORD_MS / 1000} s.
+          </p>
+        )
+      )}
+    </Panel>
+  );
+}
