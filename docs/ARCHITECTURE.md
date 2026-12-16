@@ -30,10 +30,11 @@ src/
 │  ├─ page.tsx               Server Component: metadata + <RobotTwinDashboard/>
 │  └─ globals.css            Tailwind + light/dark colour tokens
 ├─ components/               React UI, grouped by feature
-│  ├─ dashboard/             the page shell: state owner + header
+│  ├─ dashboard/             the page shell: state owner + top bar
 │  ├─ scene/                 3D view wrapper and its overlays
 │  ├─ controls/              joints, pick & place, poses, recorder
 │  ├─ telemetry/             cards, chart, event log
+│  ├─ layout/                Drawer: a floating panel with WAI-ARIA tabs
 │  └─ ui/                    Panel, Button, ThemeToggle (shared building blocks)
 ├─ hooks/                    one hook per behaviour (stream, recorder, animator, …)
 └─ lib/                      pure TypeScript, no React
@@ -65,6 +66,28 @@ const joints = rec.pose ?? source;   // the single pose everything renders
 ```
 
 There's one source of truth, so the 3D view, sliders, chart and telemetry can never disagree.
+
+## 3b. Layout: a full-screen scene with floating panels
+
+The 3D view is the product, so it fills the window (`absolute inset-0`) and everything else floats
+over it: the top bar, a Controls panel on the left (Joints, Move, Tasks, Record tabs), an Insights
+panel on the right (Telemetry, Alarms, Log) and the joint graph along the bottom. The space between
+the two side panels is the "middle column": the camera buttons, the collision warning and the
+selected-joint chip are centred in it, so they never sit on top of a panel. Its left and right edges
+move when a panel is hidden.
+
+* `hooks/usePanelLayout.ts` owns which panels are open and which tab each shows, saves it in
+  localStorage, and handles the keys C, I, G and F (ignored while typing in a field). Focus remembers
+  what it hid, so pressing F again brings back exactly that.
+* `components/layout/Drawer.tsx` is the floating panel. Its tabs follow the WAI-ARIA tabs pattern
+  (one Tab stop, arrow keys move between tabs). Only the active tab is mounted, so a hidden chart
+  costs nothing.
+* Panels inside a drawer render "flat" (a section with a divider instead of a card). They read this
+  from a small React context, `PanelStyle`, so the same components work in both layouts.
+* The camera's `targetScreenOffset` nudges the arm up the screen, because the graph covers the
+  bottom of the view.
+* Below the `lg` breakpoint the same pieces stack in one scrolling column (CSS `order`), so phones
+  get a normal page.
 
 ## 4. React + Babylon.js
 

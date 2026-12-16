@@ -29,6 +29,8 @@ export function createEnvironment(scene: Scene, canvas: HTMLCanvasElement): Envi
   // Orbit camera: alpha = angle around the Y axis, beta = angle down from vertical, radius = distance
   const iso = CAMERA_VIEWS.iso;
   const camera = new ArcRotateCamera("cam", iso.alpha, iso.beta, iso.radius, new Vector3(0, 1.8, 0), scene);
+  // Nudge the arm up the screen: the graph panel covers the bottom of the view on desktop
+  camera.targetScreenOffset.y = 0.45;
   camera.lowerRadiusLimit = 4;
   camera.upperRadiusLimit = 22;
   camera.upperBetaLimit = Math.PI / 2 - 0.05; // never go below the floor

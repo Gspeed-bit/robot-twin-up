@@ -16,11 +16,14 @@ export default function JointChart({
   windowMs = 10_000,
   selected = null,
   theme = "light",
+  onClose,
 }: {
   data: Frame[];
   windowMs?: number;
   selected?: JointName | null;
   theme?: Theme;
+  /** When given, the chart is a floating panel over the scene with a hide button. */
+  onClose?: () => void;
 }) {
   const c = THEME_COLORS[theme];
   const now = data.at(-1)?.t ?? 0;
@@ -28,10 +31,31 @@ export default function JointChart({
   const rows = data.map((f) => ({ ...f, x: (f.t - now) / 1000 }));
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-sm border border-sand bg-surface/70 p-5 shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
-      <h2 className="mb-3 font-serif text-lg">
-        Joint angles <span className="font-sans text-sm text-slate">· last {windowMs / 1000} s</span>
-      </h2>
+    <section
+      aria-label="Joint angle graph"
+      className={`flex h-full min-h-0 flex-col rounded-md border border-sand ${
+        onClose
+          ? "pointer-events-auto bg-surface/95 px-4 pb-2 pt-3 shadow-[0_12px_40px_-12px_rgba(20,20,19,0.25)] backdrop-blur-md"
+          : "bg-surface/70 p-5"
+      }`}
+    >
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className={onClose ? "text-[13px] font-semibold" : "font-serif text-lg"}>
+          Joint angles <span className="font-normal text-slate">over the last {windowMs / 1000} s</span>
+        </h2>
+        {onClose && (
+          <button
+            onClick={onClose}
+            aria-label="Hide graph"
+            title="Hide graph"
+            className="grid h-7 w-7 place-items-center rounded-sm text-stone hover:bg-cream hover:text-ink"
+          >
+            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        )}
+      </div>
       {/* Screen readers get the latest values as text instead of an SVG they can't read */}
       <p className="sr-only" aria-live="off">
         Latest angles: {JOINT_NAMES.map((j) => `${j} ${(data.at(-1)?.[j] ?? 0).toFixed(0)} degrees`).join(", ")}.

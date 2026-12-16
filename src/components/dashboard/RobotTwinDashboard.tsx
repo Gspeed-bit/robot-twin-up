@@ -18,7 +18,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import Header from "@/components/dashboard/Header";
+import TopBar from "@/components/dashboard/TopBar";
+import Drawer, { type DrawerTab } from "@/components/layout/Drawer";
 import FleetPanel from "@/components/controls/FleetPanel";
 import JogPanel from "@/components/controls/JogPanel";
 import JointControls, { type Mode } from "@/components/controls/JointControls";
@@ -43,6 +44,7 @@ import { linear, usePoseAnimator } from "@/hooks/usePoseAnimator";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useSavedPoses } from "@/hooks/useSavedPoses";
 import { useTheme } from "@/hooks/useTheme";
+import { usePanelLayout, type PanelId } from "@/hooks/usePanelLayout";
 
 import { LIMITS, READY, pickJoints, type JointName, type Joints } from "@/lib/robot/joints";
 import { nearLimitJoints, tipPosition, type Vec3 } from "@/lib/robot/kinematics";
@@ -308,72 +310,22 @@ export default function RobotTwinDashboard() {
   const override = rec.active ? "Replaying" : poses.running ? `Moving to ${poses.running}` : null;
 
   // ── Layout ─────────────────────────────────────────────────────────────────
-  // Desktop: scene + telemetry + chart on the left, controls on the right.
-  // Mobile: everything stacks in one column.
-  return (
-    <main className="flex min-h-screen flex-col bg-ivory text-ink lg:h-screen">
-      <Header
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        watching={mode === "live" ? (stream.fleet.find((r) => r.id === robot)?.name ?? null) : null}
-      />
+  // Desktop: the 3D scene fills the window and everything else floats over it
+  // in panels you can show and hide (top bar buttons or C / G / I / F keys).
+  // The middle column between the side panels holds the scene buttons, the
+  // badges and the graph, so nothing ever covers the arm itself.
+  // Mobile: the same pieces stack in one scrolling column.
+  const ui = usePanelLayout();
+  const watchingName = mode === "live" ? (stream.fleet.find((r) => r.id === robot)?.name ?? robot) : null;
+  const middle = `${ui.open.controls ? "lg:left-[368px]" : "lg:left-3"} ${ui.open.insights ? "lg:right-[344px]" : "lg:right-3"}`;
+  const close = (p: PanelId) => () => ui.toggle(p);
 
-      <div className="grid flex-1 gap-5 p-5 lg:min-h-0 lg:grid-cols-[1fr_380px]">
-        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
-          <div className="relative h-[55vh] overflow-hidden rounded-sm border border-sand bg-ivory lg:h-auto lg:min-h-0 lg:flex-1">
-            <RobotScene
-              joints={joints}
-              selected={selected}
-              colliding={colliding}
-              onSelect={select}
-              view={view}
-              autoRotate={autoRotate}
-              showLimits={showLimits}
-              showEnvelope={showEnvelope}
-              theme={theme}
-              grip={pick.grip}
-              blocks={pick.blocks}
-              reachMode={reachMode}
-              onReachTarget={reachTo}
-              target={reachMode ? target : null}
-            />
-            {/* Overlays: pointer-events-none on the wrapper lets drags reach the canvas */}
-            <div className="pointer-events-none absolute inset-x-3 top-3 flex justify-end">
-              <SceneToolbar
-                onView={(v) => setView((p) => ({ name: v, n: p.n + 1 }))}
-                autoRotate={autoRotate}
-                onAutoRotate={setAutoRotate}
-                showLimits={showLimits}
-                onShowLimits={setShowLimits}
-                showEnvelope={showEnvelope}
-                onShowEnvelope={setShowEnvelope}
-                reachMode={reachMode}
-                onReachMode={(on) => {
-                  setReachMode(on);
-                  setTarget(null);
-                  if (on) log("Click to reach: click the floor or the stand");
-                }}
-              />
-            </div>
-            {collisions.length > 0 && <CollisionBadge messages={collisions.map(describeCollision)} />}
-            {selected && <SelectedJointBadge joint={selected} angle={joints[selected]} onClear={() => setSelected(null)} />}
-          </div>
-
-          <TelemetryCards
-            live={mode === "live"}
-            connected={status === "open"}
-            rate={rate}
-            latencyMs={latency}
-            tip={tip}
-            connectedAt={mode === "live" ? connectedAt : null}
-          />
-
-          <div className="h-64 shrink-0 lg:h-60">
-            <JointChart data={history} selected={selected} theme={theme} />
-          </div>
-        </div>
-
-        <aside className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+  const controlTabs: DrawerTab[] = [
+    {
+      id: "joints",
+      label: "Joints",
+      content: (
+        <>
           <JointControls
             commanded={mode === "live" ? stream.commanded : null}
             controlling={mode === "live" && stream.inControl}
@@ -408,7 +360,15 @@ export default function RobotTwinDashboard() {
               onRelease={stream.release}
             />
           )}
-          <JogPanel position={grasp} onJog={jog} disabled={rec.active || pick.busy} />
+        </>
+      ),
+    },
+    { id: "move", label: "Move", content: <JogPanel position={grasp} onJog={jog} disabled={rec.active || pick.busy} /> },
+    {
+      id: "tasks",
+      label: "Tasks",
+      content: (
+        <>
           <PickPlacePanel busy={pick.busy} inBox={pick.inBox} onRun={pick.run} onEmpty={pick.emptyBox} disabled={rec.active} />
           <PosesPanel
             running={poses.running}
@@ -421,11 +381,136 @@ export default function RobotTwinDashboard() {
             onDelete={saved.remove}
             disabled={rec.active}
           />
-          <RecorderPanel rec={rec} onExport={exportRecording} onImport={importRecording} />
-          <AlarmHistory alarms={alarms} onClear={clearAlarms} theme={theme} />
-          <EventLog entries={entries} onClear={clearLog} />
-        </aside>
+        </>
+      ),
+    },
+    {
+      id: "record",
+      label: "Record",
+      badge: rec.state === "recording" ? <span aria-label="recording" className="h-1.5 w-1.5 rounded-full bg-danger" /> : undefined,
+      content: <RecorderPanel rec={rec} onExport={exportRecording} onImport={importRecording} />,
+    },
+  ];
+
+  const insightTabs: DrawerTab[] = [
+    {
+      id: "telemetry",
+      label: "Telemetry",
+      content: (
+        <TelemetryCards
+          live={mode === "live"}
+          connected={status === "open"}
+          rate={rate}
+          latencyMs={latency}
+          tip={tip}
+          connectedAt={mode === "live" ? connectedAt : null}
+        />
+      ),
+    },
+    {
+      id: "alarms",
+      label: "Alarms",
+      badge: alarms.length > 0 ? <span className="rounded-[2px] bg-danger/10 px-1 text-[11px] tabular-nums text-danger">{alarms.length}</span> : undefined,
+      content: <AlarmHistory alarms={alarms} onClear={clearAlarms} theme={theme} />,
+    },
+    { id: "log", label: "Log", content: <EventLog entries={entries} onClear={clearLog} /> },
+  ];
+
+  return (
+    <main className="relative flex min-h-screen flex-col gap-3 bg-ivory p-3 text-ink lg:block lg:h-screen lg:overflow-hidden lg:p-0">
+      {/* The arm, edge to edge. Overlays below use pointer-events-none wrappers so drags reach the canvas. */}
+      <div className="relative order-2 h-[60vh] overflow-hidden rounded-md border border-sand lg:absolute lg:inset-0 lg:h-auto lg:rounded-none lg:border-0">
+        <RobotScene
+          joints={joints}
+          selected={selected}
+          colliding={colliding}
+          onSelect={select}
+          view={view}
+          autoRotate={autoRotate}
+          showLimits={showLimits}
+          showEnvelope={showEnvelope}
+          theme={theme}
+          grip={pick.grip}
+          blocks={pick.blocks}
+          reachMode={reachMode}
+          onReachTarget={reachTo}
+          target={reachMode ? target : null}
+        />
       </div>
+
+      <div className="order-1 lg:absolute lg:inset-x-3 lg:top-3 lg:z-20">
+        <TopBar
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          context={watchingName ? `${watchingName} (live)` : "4-axis arm, manual control"}
+          open={ui.open}
+          onToggle={ui.toggle}
+          focused={ui.focused}
+          onFocus={ui.focus}
+          sceneTools={null}
+        />
+      </div>
+
+      {/* Middle column: scene buttons on top, badges, then the graph at the bottom */}
+      <div className={`pointer-events-none order-3 flex justify-center lg:absolute lg:top-[76px] lg:z-10 ${middle}`}>
+        <SceneToolbar
+          onView={(v) => setView((p) => ({ name: v, n: p.n + 1 }))}
+          autoRotate={autoRotate}
+          onAutoRotate={setAutoRotate}
+          showLimits={showLimits}
+          onShowLimits={setShowLimits}
+          showEnvelope={showEnvelope}
+          onShowEnvelope={setShowEnvelope}
+          reachMode={reachMode}
+          onReachMode={(on) => {
+            setReachMode(on);
+            setTarget(null);
+            if (on) log("Click to reach: click the floor or the stand");
+          }}
+        />
+      </div>
+      {collisions.length > 0 && (
+        <div className={`order-3 flex justify-center lg:absolute lg:top-[124px] lg:z-10 ${middle}`}>
+          <CollisionBadge messages={collisions.map(describeCollision)} />
+        </div>
+      )}
+      {selected && (
+        <div
+          className={`pointer-events-none order-3 flex justify-center lg:absolute lg:z-10 ${middle} ${
+            ui.open.graph ? "lg:bottom-[228px]" : "lg:bottom-5"
+          }`}
+        >
+          <SelectedJointBadge joint={selected} angle={joints[selected]} onClear={() => setSelected(null)} />
+        </div>
+      )}
+
+      {ui.open.controls && (
+        <Drawer
+          label="Controls"
+          tabs={controlTabs}
+          active={ui.tabs.controls}
+          onChange={(t) => ui.setTab("controls", t)}
+          onClose={close("controls")}
+          className="order-4 max-h-[80vh] lg:absolute lg:bottom-3 lg:left-3 lg:top-[76px] lg:z-10 lg:max-h-none lg:w-[344px]"
+        />
+      )}
+
+      {ui.open.graph && (
+        <div className={`order-5 h-64 lg:absolute lg:bottom-3 lg:z-10 lg:h-[208px] ${middle}`}>
+          <JointChart data={history} selected={selected} theme={theme} onClose={close("graph")} />
+        </div>
+      )}
+
+      {ui.open.insights && (
+        <Drawer
+          label="Insights"
+          tabs={insightTabs}
+          active={ui.tabs.insights}
+          onChange={(t) => ui.setTab("insights", t)}
+          onClose={close("insights")}
+          className="order-6 max-h-[80vh] lg:absolute lg:bottom-3 lg:right-3 lg:top-[76px] lg:z-10 lg:max-h-none lg:w-[320px]"
+        />
+      )}
     </main>
   );
 }

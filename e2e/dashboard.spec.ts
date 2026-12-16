@@ -3,7 +3,7 @@
  */
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { failOnPageErrors, openApp, setSlider } from "./helpers";
+import { failOnPageErrors, openApp, openTab, setSlider } from "./helpers";
 
 test("loads the dashboard and the 3D scene", async ({ page }) => {
   const noErrors = failOnPageErrors(page);
@@ -15,7 +15,7 @@ test("loads the dashboard and the 3D scene", async ({ page }) => {
 
 test("moving a slider moves the arm", async ({ page }) => {
   await openApp(page);
-  const tip = page.getByText("Tip x · y · z", { exact: false }).locator("..");
+  const tip = page.getByText("Tip y", { exact: true }).locator(".."); // the gripper height read-out
   const before = await tip.innerText();
   await setSlider(page, "shoulder angle", -40);
   await expect(page.getByText("-40.0°")).toBeVisible();
@@ -26,6 +26,7 @@ test("live mode connects to the WebSocket stream", async ({ page }) => {
   await openApp(page);
   await page.getByRole("radio", { name: "live" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Connected" })).toBeVisible();
+  await openTab(page, "Log");
   await expect(page.getByText("Connected to the joint stream")).toBeVisible();
   // Frames keep arriving: the base angle changes on its own
   const angle = page.getByLabel("base angle");
@@ -35,9 +36,11 @@ test("live mode connects to the WebSocket stream", async ({ page }) => {
 
 test("pick and place drops a block into the box", async ({ page }) => {
   await openApp(page);
+  await openTab(page, "Tasks");
   await expect(page.getByText("0/12 in box")).toBeVisible();
   await page.getByRole("button", { name: /Pick block/ }).click();
   await expect(page.getByText("1/12 in box")).toBeVisible({ timeout: 30_000 });
+  await openTab(page, "Log");
   await expect(page.getByText(/Dropped the block into the box/)).toBeVisible();
 });
 
@@ -47,15 +50,19 @@ test("driving the gripper into the floor raises a collision", async ({ page }) =
   await setSlider(page, "shoulder angle", -60);
   await setSlider(page, "elbow angle", -110);
   await expect(page.getByRole("alert").filter({ hasText: "Collision" })).toContainText(/gripper hits the floor/i); // capitalised by CSS only
+  await openTab(page, "Tasks");
   await page.getByRole("button", { name: "Ready" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Collision" })).toHaveCount(0);
 });
 
 test("a recording can be exported and imported again", async ({ page }, testInfo) => {
   await openApp(page);
+  await openTab(page, "Record");
   await page.getByRole("button", { name: /^Record$/ }).click();
+  await openTab(page, "Tasks");
   await page.getByRole("button", { name: "Wave" }).click();
   await page.waitForTimeout(1500);
+  await openTab(page, "Record");
   await page.getByRole("button", { name: /Stop/ }).click();
 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export JSON" }).click()]);
@@ -65,6 +72,7 @@ test("a recording can be exported and imported again", async ({ page }, testInfo
 
   await page.getByRole("button", { name: "Clear" }).first().click();
   await page.getByLabel("Import a recording").setInputFiles(file);
+  await openTab(page, "Log");
   await expect(page.getByText(/Imported robot-twin-.*\.json/)).toBeVisible();
   await page.getByRole("button", { name: /Play/ }).click();
   await expect(page.getByText(/Replaying at 1×/)).toBeVisible();
@@ -76,6 +84,26 @@ test("dark mode is remembered after a reload", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("panels can be hidden and shown, and the layout is remembered", async ({ page }) => {
+  await openApp(page);
+  const controls = page.getByRole("complementary", { name: "Controls" });
+  await expect(controls).toBeVisible();
+  await page.getByRole("button", { name: "Hide controls" }).click();
+  await expect(controls).toHaveCount(0);
+  await page.keyboard.press("g"); // shortcut: hide the graph
+  await expect(page.getByRole("region", { name: "Joint angle graph" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /Robot Twin/ })).toBeVisible();
+  await expect(controls).toHaveCount(0);
+  const insights = page.getByRole("complementary", { name: "Insights" });
+  await page.keyboard.press("f"); // Focus: hide everything…
+  await expect(insights).toHaveCount(0);
+  await page.keyboard.press("f"); // …and bring back what was open
+  await expect(insights).toBeVisible();
+  await page.getByRole("button", { name: /^Controls/ }).click();
+  await expect(controls).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {

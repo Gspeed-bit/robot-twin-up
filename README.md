@@ -33,7 +33,8 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - **Poses**: Home, Ready, Pick, Place, Twist and Wave presets with eased motion, plus your own saved poses (kept in localStorage)
 - **Telemetry**: messages per second, mean latency, fingertip x/y/z from forward kinematics, and connection uptime
 - **Camera presets**: Iso, Front, Side and Top with smooth transitions, plus auto-rotate
-- **Dark mode**: header toggle; follows the system setting until you choose, remembers your choice, and the chart and 3D scene switch too (no flash on load)
+- **Full-screen workspace**: the 3D arm fills the window; controls, insights (telemetry, alarms, log) and the joint graph float over it in panels you show or hide from the top bar or with the C, I and G keys. Focus (F) hides them all and brings them back, and the layout is remembered after a reload
+- **Dark mode**: top bar toggle; follows the system setting until you choose, remembers your choice, and the chart and 3D scene switch too (no flash on load)
 - **Event log**: connections, mode switches, limit warnings, poses and recordings, with timestamps
 - **Accessible**: zero axe-core (WCAG 2.1 AA) violations in light and dark mode; text and buttons meet 4.5:1 contrast, a visible focus ring everywhere, the 3D view is in the Tab order (arrow keys orbit the camera), the mode switch works with arrow keys, the chart has a text alternative, collisions and status changes are announced, and reduced-motion settings are respected
 - **End-to-end tests and CI**: Playwright drives a real Chromium through the main journeys (sliders, live stream, pick & place, collisions, recording files, dark mode, an axe accessibility scan); GitHub Actions runs everything on every push
@@ -87,10 +88,11 @@ robot-twin/
 ├─ src/
 │  ├─ app/                   # Next.js App Router: layout, page, global CSS
 │  ├─ components/
-│  │  ├─ dashboard/          # RobotTwinDashboard (owns state), Header
+│  │  ├─ dashboard/          # RobotTwinDashboard (owns state), TopBar
 │  │  ├─ scene/              # RobotScene (Babylon wrapper), toolbar, selected-joint badge
 │  │  ├─ controls/           # Joints, Pick & place, Poses, Record & replay panels
 │  │  ├─ telemetry/          # Telemetry cards, joint chart, event log
+│  │  ├─ layout/             # Drawer: floating panel with tabs
 │  │  └─ ui/                 # Panel, Button, ThemeToggle
 │  ├─ hooks/                 # useJointStream, useRecorder, usePickAndPlace, …
 │  └─ lib/

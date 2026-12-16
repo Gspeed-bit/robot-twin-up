@@ -9,6 +9,15 @@ export async function openApp(page: Page) {
 }
 
 /**
+ * Switches a floating panel to one of its tabs (e.g. "Tasks", "Record", "Log").
+ * Only the active tab's content is on the page, so tests open the tab before using what's in it.
+ */
+export async function openTab(page: Page, name: string) {
+  // ^name: a tab's name can carry its badge too ("Record recording", "Alarms 3")
+  await page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+}
+
+/**
  * Sets a range slider the way a user's drag would: React listens for "input" events,
  * and a plain `el.value = x` doesn't fire one, so we use the native setter and dispatch it.
  */

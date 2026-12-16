@@ -33,14 +33,14 @@ export default function SceneToolbar({
 }: Props) {
   return (
     <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-      <div className="inline-flex rounded-sm border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
+      <div className="inline-flex rounded-md border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
         {(Object.keys(CAMERA_VIEWS) as CameraView[]).map((v) => (
           <button key={v} onClick={() => onView(v)} className={`${pill} text-slate hover:bg-cream hover:text-ink`}>
             {CAMERA_VIEWS[v].label}
           </button>
         ))}
       </div>
-      <div className="inline-flex rounded-sm border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
+      <div className="inline-flex rounded-md border border-sand bg-ivory/90 p-0.5 shadow-sm backdrop-blur">
         <button
           aria-pressed={autoRotate}
           onClick={() => onAutoRotate(!autoRotate)}

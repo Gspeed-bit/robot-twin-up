@@ -4,7 +4,7 @@
  * (playwright.config.ts starts the stream server with CONTROL_TOKEN=e2e-token.)
  */
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, setSlider } from "./helpers";
+import { openApp, openTab, setSlider } from "./helpers";
 
 async function goLive(page: Page) {
   await openApp(page);
@@ -22,6 +22,7 @@ test.describe.configure({ mode: "serial" }); // they share one server-side robot
 test("a wrong token is refused", async ({ page }) => {
   await goLive(page);
   await takeControl(page, "not-the-token");
+  await openTab(page, "Log");
   await expect(page.getByText("Control refused: wrong token")).toBeVisible();
   await expect(page.getByLabel("base angle")).toBeDisabled();
 });
@@ -29,6 +30,7 @@ test("a wrong token is refused", async ({ page }) => {
 test("with the token, the sliders drive the streamed arm", async ({ page, browser }) => {
   await goLive(page);
   await takeControl(page, "e2e-token");
+  await openTab(page, "Log");
   await expect(page.getByText("You took control of the streamed robot")).toBeVisible();
   await expect(page.getByText("You're driving")).toBeVisible();
 
@@ -46,7 +48,9 @@ test("with the token, the sliders drive the streamed arm", async ({ page, browse
   await expect(viewer.getByText(/shoulder -45 degrees/)).toBeAttached({ timeout: 5_000 });
 
   await page.getByRole("button", { name: "Release control" }).click();
+  await openTab(page, "Log");
   await expect(page.getByText(/Control handed back to the program/)).toBeVisible();
+  await openTab(viewer, "Log");
   await expect(viewer.getByText("The program is driving the robot again")).toBeVisible();
   await viewer.close();
 });

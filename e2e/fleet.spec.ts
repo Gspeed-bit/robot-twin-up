@@ -3,7 +3,7 @@
  * and control is per robot.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { openApp } from "./helpers";
+import { openApp, openTab } from "./helpers";
 
 async function goLive(page: Page) {
   await openApp(page);
@@ -24,6 +24,7 @@ test("lists the fleet and switches the watched robot", async ({ page }) => {
   await robotButton(page, "Cell 2").click();
   await expect(robotButton(page, "Cell 2")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Cell 2 (live)");
+  await openTab(page, "Log");
   await expect(page.getByText("Watching Cell 2")).toBeVisible();
 });
 
@@ -45,6 +46,7 @@ test("control is per robot", async ({ page, browser }) => {
 
   // Switching robots hands control back
   await robotButton(page, "Cell 3").click();
+  await openTab(page, "Log");
   await expect(page.getByText(/Control handed back to the program \(you switched robots\)/)).toBeVisible();
   await expect(robotButton(viewer, "Cell 2")).toContainText("Program");
   await viewer.close();
