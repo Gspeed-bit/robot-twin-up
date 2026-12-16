@@ -7,10 +7,11 @@
   --surface: #ffffff; /* cards */
   --cream: #f0eee6; /* wells, hovers */
   --sand: #e8e6dc; /* borders, tracks */
-  --stone: #b0aea5; /* faint text */
+  --stone: #6b6963; /* quiet text (darkened to pass WCAG AA 4.5:1 on every surface) */
   --slate: #5e5d59; /* secondary text */
   --ink: #141413; /* primary text */
-  --clay-dark: #c6613f; /* clay text on light */
+  --clay-dark: #ad4e2b; /* clay text and primary buttons (4.5:1+ with white and on ivory) */
+  --sky-ink: #3d6e9e; /* sky-blue text */
   --olive-ink: #4f5e3a;
   --danger: #c2392e; /* collisions */
   color-scheme: light;
@@ -20,10 +21,11 @@
   --surface: #2a2927;
   --cream: #33322f;
   --sand: #42413d;
-  --stone: #85837c;
+  --stone: #9a988f;
   --slate: #b0aea5;
   --ink: #f5f4ee;
   --clay-dark: #e8936f;
+  --sky-ink: #8db4dc;
   --olive-ink: #aec092;
   --danger: #ef7b6f;
   color-scheme: dark;
@@ -40,6 +42,7 @@
   --color-clay: #d97757;
   --color-clay-dark: var(--clay-dark);
   --color-sky: #6a9bcc;
+  --color-sky-ink: var(--sky-ink);
   --color-olive: #788c5d;
   --color-olive-ink: var(--olive-ink);
   --color-danger: var(--danger);
@@ -85,6 +88,27 @@ input[type="range"]::-moz-range-thumb {
   border: 2px solid var(--c);
 }
 input[type="range"]:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--c) 40%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--c) 70%, transparent);
   outline-offset: 4px;
+}
+
+/* Keyboard focus: one clear ring everywhere (mouse clicks don't show it, thanks to :focus-visible) */
+:where(button, a, input, select, textarea, canvas, [tabindex]):focus-visible {
+  outline: 2px solid var(--clay-dark);
+  outline-offset: 2px;
+}
+/* The 3D view sits in a clipped box, so draw its ring inside the edge */
+canvas:focus-visible {
+  outline-offset: -2px;
+}
+
+/* People who ask their OS for less motion get no pulsing dots or CSS transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

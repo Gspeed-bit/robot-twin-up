@@ -87,9 +87,9 @@ export type CameraTarget = { alpha: number; beta: number; radius: number };
  * Returns the target to keep chasing, or null once it has arrived.
  * With no target and auto-rotate on, the camera slowly orbits instead.
  */
-export function stepCamera(camera: ArcRotateCamera, target: CameraTarget | null, autoRotate: boolean, dt: number) {
+export function stepCamera(camera: ArcRotateCamera, target: CameraTarget | null, autoRotate: boolean, dt: number, instant = false) {
   if (target) {
-    const k = 1 - Math.exp(-dt * 6);
+    const k = instant ? 1 : 1 - Math.exp(-dt * 6); // instant = jump straight there (reduced motion)
     // Shortest way round: wrap the angle difference into −π…π
     let da = target.alpha - camera.alpha;
     da = Math.atan2(Math.sin(da), Math.cos(da));

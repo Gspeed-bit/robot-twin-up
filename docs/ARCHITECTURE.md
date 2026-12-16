@@ -178,6 +178,24 @@ variables, so one class works in both themes. The chart and the 3D scene can't r
 they take colours from `THEME_COLORS`. A tiny inline script sets the theme before first paint, so
 there's no flash.
 
+## 8b. Accessibility
+
+Audited with axe-core against WCAG 2.1 AA in both themes: **0 violations**. What changed and why:
+
+* **Contrast**: white on the brand clay is only 3.1:1, so primary buttons use a darker clay (#ad4e2b,
+  5.4:1). The quiet grey text and the clay/sky text colours were darkened (light) or lightened (dark)
+  until they pass 4.5:1 on every surface they sit on.
+* **Focus**: one `:focus-visible` ring for every control, so keyboard users always see where they are
+  and mouse users don't get rings on click.
+* **3D view**: Babylon puts the canvas at `tabIndex=1`, which jumps it ahead of the whole page. We set
+  it to 0 and give it an `aria-label`. Once focused, Babylon's arrow-key camera control works.
+* **Mode switch**: a real radio group: one Tab stop, arrow keys move between Manual and Live.
+* **Charts**: SVG charts mean nothing to a screen reader, so the joint chart has a text alternative and
+  the alarm chart is hidden (its totals list carries the same numbers).
+* **Announcements**: the event log is `aria-live="polite"`, the connection badge is `role="status"`, the
+  collision warning is `role="alert"`.
+* **Reduced motion**: CSS animations stop, and camera presets jump instead of gliding.
+
 ## 9. Testing
 
 `pnpm test` runs Vitest:

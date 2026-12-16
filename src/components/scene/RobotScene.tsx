@@ -127,11 +127,17 @@ export default function RobotScene(props: Props) {
       }
     });
 
+    // Babylon gives the canvas tabIndex=1, which jumps it ahead of everything in the Tab order.
+    // 0 keeps it in reading order; once focused, the arrow keys orbit the camera.
+    canvas.tabIndex = 0;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     // Per-frame animation. getDeltaTime() makes speeds independent of the frame rate.
     let gripNow = p.grip;
     scene.onBeforeRenderObservable.add(() => {
       const dt = engine.getDeltaTime() / 1000;
-      cameraTarget.current = stepCamera(env.camera, cameraTarget.current, latest.current.autoRotate, dt);
+      // With "reduce motion" on, camera presets jump instead of gliding
+      cameraTarget.current = stepCamera(env.camera, cameraTarget.current, latest.current.autoRotate, dt, reduceMotion);
 
       // Fingers ease toward open/closed instead of snapping
       const g = latest.current.grip;
@@ -200,5 +206,11 @@ export default function RobotScene(props: Props) {
   }, [view]);
 
   // touch-none stops the browser scrolling the page while you orbit on a touch screen
-  return <canvas ref={canvasRef} className="block h-full w-full cursor-grab outline-none touch-none" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-label="3D view of the robot arm. When focused, arrow keys orbit the camera. Use the joint sliders to move the arm."
+      className="block h-full w-full cursor-grab touch-none"
+    />
+  );
 }

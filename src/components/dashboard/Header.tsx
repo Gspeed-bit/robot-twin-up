@@ -18,7 +18,7 @@ export default function Header({ theme, onToggleTheme }: { theme: Theme; onToggl
         </h1>
       </div>
       <div className="flex items-center gap-4">
-        <span className="hidden text-xs text-slate md:inline">Drag to orbit · scroll to zoom · click a joint to inspect it</span>
+        <span className="hidden text-xs text-slate md:inline">Drag or arrow keys to orbit · scroll to zoom · click a joint to inspect it</span>
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
       </div>
     </header>

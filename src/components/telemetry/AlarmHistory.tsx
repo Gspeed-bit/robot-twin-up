@@ -60,7 +60,7 @@ export default function AlarmHistory({ alarms, onClear, theme }: Props) {
       {/* The bars are decorative for screen readers: the totals above carry the same information */}
       <div className="h-32" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap={3}>
+          <BarChart accessibilityLayer={false} data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap={3}>
             <XAxis dataKey="label" stroke={c.axis} tick={{ fill: c.text }} fontSize={10} interval={2} tickLine={false} />
             <YAxis allowDecimals={false} stroke={c.axis} tick={{ fill: c.text }} fontSize={10} width={24} />
             <Tooltip

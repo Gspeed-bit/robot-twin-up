@@ -59,7 +59,7 @@ export default function SceneToolbar({
           aria-pressed={showEnvelope}
           onClick={() => onShowEnvelope(!showEnvelope)}
           title="Show how far the gripper can reach"
-          className={`${pill} ${showEnvelope ? "bg-sky/15 text-sky" : "text-slate hover:bg-cream hover:text-ink"}`}
+          className={`${pill} ${showEnvelope ? "bg-sky/15 text-sky-ink" : "text-slate hover:bg-cream hover:text-ink"}`}
         >
           ◌ Envelope
         </button>

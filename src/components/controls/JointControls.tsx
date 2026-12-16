@@ -38,7 +38,7 @@ const STATUS_LABEL: Record<Status, string> = { open: "Connected", connecting: "C
 
 export function StatusBadge({ status }: { status: Status }) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-sm px-2.5 py-1 text-xs font-medium ring-1 ${STATUS_STYLE[status]}`}>
+    <span role="status" className={`inline-flex items-center gap-2 rounded-sm px-2.5 py-1 text-xs font-medium ring-1 ${STATUS_STYLE[status]}`}>
       <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
       {STATUS_LABEL[status]}
     </span>
@@ -67,7 +67,16 @@ export default function JointControls({ mode, onModeChange, joints, onJointChang
             key={m}
             role="radio"
             aria-checked={mode === m}
+            tabIndex={mode === m ? 0 : -1} // one tab stop for the group; arrows move inside it
             onClick={() => onModeChange(m)}
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+              e.preventDefault();
+              const next = mode === "manual" ? "live" : "manual";
+              onModeChange(next);
+              (e.currentTarget.parentElement?.querySelector(`[data-mode="${next}"]`) as HTMLElement | null)?.focus();
+            }}
+            data-mode={m}
             className={`rounded-sm px-3 py-1.5 capitalize transition ${
               mode === m ? "bg-surface text-ink shadow-sm ring-1 ring-sand" : "text-slate hover:text-ink"
             }`}

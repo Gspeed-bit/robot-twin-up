@@ -10,7 +10,8 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 const VARIANTS = {
   ghost: "text-slate ring-1 ring-sand hover:bg-cream hover:text-ink",
   soft: "bg-cream text-ink hover:bg-sand",
-  primary: "bg-clay text-white hover:bg-[#c6613f]",
+  // clay-dark rather than clay: white on #d97757 is only 3.1:1, below the 4.5:1 WCAG AA needs
+  primary: "bg-[#ad4e2b] text-white hover:bg-[#9a4425]",
 };
 
 /** The one button style used across the app. Passes every native button prop through. */

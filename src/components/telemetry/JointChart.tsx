@@ -32,9 +32,13 @@ export default function JointChart({
       <h2 className="mb-3 font-serif text-lg">
         Joint angles <span className="font-sans text-sm text-slate">· last {windowMs / 1000} s</span>
       </h2>
-      <div className="min-h-0 flex-1">
+      {/* Screen readers get the latest values as text instead of an SVG they can't read */}
+      <p className="sr-only" aria-live="off">
+        Latest angles: {JOINT_NAMES.map((j) => `${j} ${(data.at(-1)?.[j] ?? 0).toFixed(0)} degrees`).join(", ")}.
+      </p>
+      <div className="min-h-0 flex-1" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+          <LineChart accessibilityLayer={false} data={rows} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
             <CartesianGrid stroke={c.grid} vertical={false} />
             <XAxis
               dataKey="x"
