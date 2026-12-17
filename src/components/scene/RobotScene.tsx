@@ -74,6 +74,8 @@ export default function RobotScene(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handles = useRef<SceneHandles | null>(null);
   const cameraTarget = useRef<CameraTarget | null>(null);
+  /** Asks for a few more frames to be drawn (see the render loop). */
+  const wake = useRef(() => {});
 
   // The render loop and pointer handlers are created once, so they read props from here
   const latest = useRef(props);
@@ -134,6 +136,7 @@ export default function RobotScene(props: Props) {
 
     // Per-frame animation. getDeltaTime() makes speeds independent of the frame rate.
     let gripNow = p.grip;
+    let animating = false; // fingers or blocks still moving
     scene.onBeforeRenderObservable.add(() => {
       const dt = engine.getDeltaTime() / 1000;
       // With "reduce motion" on, camera presets jump instead of gliding
@@ -141,29 +144,59 @@ export default function RobotScene(props: Props) {
 
       // Fingers ease toward open/closed instead of snapping
       const g = latest.current.grip;
-      if (Math.abs(g - gripNow) > 1e-3) {
+      const fingers = Math.abs(g - gripNow) > 1e-3;
+      if (fingers) {
         gripNow += (g - gripNow) * (1 - Math.exp(-dt * 12));
         rig.setGrip(gripNow);
       }
 
-      blockSim.step(dt);
+      animating = blockSim.step(dt) || fingers;
     });
 
-    engine.runRenderLoop(() => scene.render());
+    // Render on demand: drawing a frame costs real GPU (or, without a GPU, CPU) time, and most
+    // of the time nothing on screen changes. A frame is drawn only while something moves
+    // (camera glide or inertia, auto-rotate, fingers, falling blocks) or for a couple of
+    // frames after a change (`wake`: new props, pointer, wheel or keys). An idle Manual-mode
+    // page then draws nothing, and Live mode draws one frame per streamed pose.
+    let pending = 2;
+    wake.current = () => {
+      pending = 2;
+    };
+    const cam = env.camera;
+    engine.runRenderLoop(() => {
+      const inertia =
+        Math.abs(cam.inertialAlphaOffset) +
+        Math.abs(cam.inertialBetaOffset) +
+        Math.abs(cam.inertialRadiusOffset) +
+        Math.abs(cam.inertialPanningX) +
+        Math.abs(cam.inertialPanningY);
+      const busy = cameraTarget.current !== null || latest.current.autoRotate || inertia > 1e-6 || animating;
+      if (!busy && pending === 0) return;
+      scene.render();
+      if (pending > 0) pending--;
+    });
 
     // Keep the canvas sharp when its container resizes (window resize or layout change)
-    const ro = new ResizeObserver(() => engine.resize());
+    const ro = new ResizeObserver(() => {
+      engine.resize();
+      wake.current();
+    });
     ro.observe(canvas);
 
     // Grabbing the camera cancels a preset-view animation in progress
     const cancelCameraMove = () => (cameraTarget.current = null);
     canvas.addEventListener("pointerdown", cancelCameraMove);
     canvas.addEventListener("wheel", cancelCameraMove, { passive: true });
+    // Any input on the canvas may move the camera: draw
+    const onInput = () => wake.current();
+    const inputs = ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup"] as const;
+    for (const e of inputs) canvas.addEventListener(e, onInput, { passive: true });
 
     return () => {
       ro.disconnect();
       canvas.removeEventListener("pointerdown", cancelCameraMove);
       canvas.removeEventListener("wheel", cancelCameraMove);
+      for (const e of inputs) canvas.removeEventListener(e, onInput);
       blockSim.dispose();
       handles.current = null;
       // Disposing the engine frees the WebGL context. Important under React Strict Mode,
@@ -173,6 +206,11 @@ export default function RobotScene(props: Props) {
   }, []);
 
   // ── Small effects: push prop changes into the scene ───────────────────────
+
+  // Any new props (pose, theme, blocks, selection…) may change the picture: draw it
+  useEffect(() => {
+    wake.current();
+  });
 
   useEffect(() => {
     const h = handles.current;

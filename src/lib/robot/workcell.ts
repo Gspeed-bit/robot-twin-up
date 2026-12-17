@@ -83,3 +83,44 @@ export function cellBlocks(cell: CellState): BlockState[] {
   if (current) out.push(block(cell.cycle, current, 0));
   return out;
 }
+
+/**
+ * What the work cell looked like at one moment of a recording: the gripper and every block.
+ * Recordings store one of these each time something changes (not 30 times a second),
+ * so replays show blocks being picked and dropped, not just the arm moving.
+ */
+export type CellSnapshot = { t: number; grip: number; blocks: BlockState[] };
+
+/** The snapshot in force at time `t`: the last one at or before it (binary search). */
+export function snapshotAt(track: CellSnapshot[], t: number): CellSnapshot | null {
+  if (track.length === 0) return null;
+  let lo = 0;
+  let hi = track.length - 1;
+  if (t < track[0].t) return track[0];
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (track[mid].t <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  return track[lo];
+}
+
+const WHERE = new Set(["stand", "held", "box"]);
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+/** Validates one snapshot from a file. Anything malformed gives null. */
+export function parseSnapshot(x: unknown): CellSnapshot | null {
+  if (!x || typeof x !== "object") return null;
+  const s = x as Record<string, unknown>;
+  if (typeof s.t !== "number" || !Number.isFinite(s.t)) return null;
+  if (typeof s.grip !== "number" || !(s.grip >= 0 && s.grip <= 1)) return null;
+  if (!Array.isArray(s.blocks) || s.blocks.length > BOX_CAPACITY + 2) return null;
+  const blocks: BlockState[] = [];
+  for (const b of s.blocks as Record<string, unknown>[]) {
+    if (!b || typeof b !== "object") return null;
+    if (!Number.isSafeInteger(b.id) || !WHERE.has(b.where as string) || typeof b.color !== "string" || !COLOR.test(b.color)) return null;
+    if (!Number.isInteger(b.slot) || (b.slot as number) < 0 || (b.slot as number) >= BOX_CAPACITY) return null;
+    blocks.push({ id: b.id as number, where: b.where as BlockState["where"], slot: b.slot as number, color: b.color });
+  }
+  return { t: s.t, grip: s.grip, blocks };
+}

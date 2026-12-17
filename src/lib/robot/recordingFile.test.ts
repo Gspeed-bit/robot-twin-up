@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileName, parseRecording, toCSV, toJSON } from "./recordingFile";
 import type { Frame } from "./joints";
+import { snapshotAt, type CellSnapshot } from "./workcell";
 
 const frames: Frame[] = [
   { t: 0, base: 10, shoulder: 20, elbow: -30, wrist: 0 },
@@ -49,5 +50,44 @@ describe("recording files", () => {
 
   it("names files by date", () => {
     expect(fileName("csv", new Date(2026, 11, 16, 14, 5))).toBe("robot-twin-2026-12-16-1405.csv");
+  });
+});
+
+describe("gripper and blocks in recordings", () => {
+  const frames: Frame[] = [
+    { t: 0, base: 0, shoulder: 0, elbow: 0, wrist: 0 },
+    { t: 1000, base: 10, shoulder: 0, elbow: 0, wrist: 0 },
+  ];
+  const cells: CellSnapshot[] = [
+    { t: 0, grip: 0, blocks: [{ id: 1, where: "stand", slot: 0, color: "#d97757" }] },
+    { t: 500, grip: 1, blocks: [{ id: 1, where: "held", slot: 0, color: "#d97757" }] },
+  ];
+
+  it("round-trips through JSON", () => {
+    const r = parseRecording(toJSON(frames, cells));
+    expect(r.ok && r.cells).toEqual(cells);
+  });
+
+  it("still loads version 1 files, which have none", () => {
+    const v1 = JSON.stringify({ format: "robot-twin-recording", version: 1, frames });
+    const r = parseRecording(v1);
+    expect(r.ok && r.cells).toEqual([]);
+  });
+
+  it("drops a malformed block track but keeps the arm motion", () => {
+    const bad = JSON.parse(toJSON(frames, cells));
+    bad.cells[1].blocks[0].where = "on the moon";
+    const r = parseRecording(JSON.stringify(bad));
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.cells).toEqual([]);
+    expect(r.ok && r.frames).toHaveLength(2);
+  });
+
+  it("finds the snapshot in force at any time", () => {
+    expect(snapshotAt(cells, 0)?.grip).toBe(0);
+    expect(snapshotAt(cells, 499)?.grip).toBe(0);
+    expect(snapshotAt(cells, 500)?.grip).toBe(1);
+    expect(snapshotAt(cells, 9999)?.grip).toBe(1);
+    expect(snapshotAt([], 10)).toBeNull();
   });
 });

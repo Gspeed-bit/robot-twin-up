@@ -16,10 +16,12 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
-import { Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { createMaterial } from "./materials";
 import { BLOCK_SIZE, boxSlot, standRest, type BlockState } from "@/lib/robot/workcell";
 
+/** A newly held block closer than this to the wrist (scene units) was really picked up. */
+const GRASP_SNAP = 1.2;
 const GRAVITY = 9.8; // scene units per second², close enough to look right
 
 type SimBlock = { mesh: Mesh; vy: number; where: BlockState["where"]; slot: number };
@@ -27,6 +29,8 @@ type SimBlock = { mesh: Mesh; vy: number; where: BlockState["where"]; slot: numb
 export class BlockSimulator {
   private blocks = new Map<number, SimBlock>();
   private materials = new Map<string, StandardMaterial>();
+  /** Where a gripped block sits relative to the wrist, learnt from the last real pick. */
+  private graspLocal: Vector3 | null = null;
 
   constructor(
     private scene: Scene,
@@ -52,6 +56,11 @@ export class BlockSimulator {
       if (b.where === "held" && sim.where !== "held") {
         // setParent (unlike `.parent =`) keeps the world position, so there's no jump
         sim.mesh.setParent(this.gripper);
+        // A real pick happens with the block between the fingers: remember that offset.
+        // A block that "becomes" held far from the gripper (scrubbing a replay backwards,
+        // or joining a live stream mid-carry) is snapped to that offset instead.
+        if (sim.mesh.position.length() < GRASP_SNAP) this.graspLocal = sim.mesh.position.clone();
+        else if (this.graspLocal) sim.mesh.position.copyFrom(this.graspLocal);
       } else if (b.where !== "held" && sim.where === "held") {
         sim.mesh.setParent(null); // released: back in world space, starts falling
         sim.vy = 0;
@@ -61,8 +70,12 @@ export class BlockSimulator {
     }
   }
 
-  /** Advances every free block by `dt` seconds. Called once per rendered frame. */
-  step(dt: number) {
+  /**
+   * Advances every free block by `dt` seconds. Called once per rendered frame.
+   * Returns true while any block is still moving, so the scene keeps rendering until they settle.
+   */
+  step(dt: number): boolean {
+    let moving = false;
     const k = 1 - Math.exp(-dt * 10); // smoothing factor for sideways motion and rotation
     for (const sim of this.blocks.values()) {
       if (sim.where === "held") continue; // the gripper carries it
@@ -79,7 +92,11 @@ export class BlockSimulator {
       }
       // Turn back upright (blocks are tilted when released from an angled gripper)
       if (m.rotationQuaternion) Quaternion.SlerpToRef(m.rotationQuaternion, Quaternion.Identity(), k, m.rotationQuaternion);
+      const off = Math.abs(target.x - m.position.x) + Math.abs(target.z - m.position.z) + (m.position.y - target.y);
+      const tilt = m.rotationQuaternion ? 1 - Math.abs(m.rotationQuaternion.w) : 0;
+      if (off > 1e-3 || tilt > 1e-5) moving = true;
     }
+    return moving;
   }
 
   dispose() {

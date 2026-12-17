@@ -196,6 +196,15 @@ Keeping raw events and computing the chart from them means a new view (per hour,
 new pure function, not a new data store. Reading the clock during render isn't allowed in React 19,
 so the chart's "now" lives in state and a 5 s timer moves it forward.
 
+## 6b. Rendering on demand
+
+Babylon's render loop runs on every animation frame, but `RobotScene` only calls `scene.render()`
+when it has to: while the camera glides or has inertia, while auto-rotate is on, while the fingers
+or a falling block are still moving, and for two frames after anything else changes (new props,
+pointer, wheel or keys). An idle page draws nothing, and Live mode draws once per streamed pose.
+Without a GPU (CI runners render WebGL in software) this was the difference between flaky and
+passing end-to-end tests.
+
 ## 7. Pick & place
 
 `usePickAndPlace` is written as `async`/`await` over `usePoseAnimator`, so it reads like a robot program:
@@ -237,6 +246,16 @@ The bracketed jobs alternate, so two cycles make the repeating pattern.
   like manual pick & place. The box holds 12; at the 13th block it's swapped for an empty one.
 * **When a browser takes control** the cell pauses from its point of view: the gripper opens and a
   carried block goes back on the stand.
+
+### 7c. Recording the blocks too
+
+A recording has two tracks. The joints are sampled 30 times a second and interpolated on replay.
+The work cell (gripper and every block, a `CellSnapshot`) is stored only when it changes, and replay
+shows the last snapshot at or before the current time (`snapshotAt`, a binary search). A pick & place
+of a minute adds a few dozen snapshots, not thousands. JSON files are version 2 with a `cells` array;
+version 1 files still load, and a malformed `cells` track is dropped while the arm motion still loads.
+Scrubbing backwards can make a block "held" while it's far from the gripper. The block simulator
+then snaps it to the grasp offset it learnt from the last real pick.
 
 ## 8. Theming
 

@@ -3,6 +3,7 @@
  */
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readFile } from "node:fs/promises";
 import { failOnPageErrors, openApp, openTab, setSlider } from "./helpers";
 
 test("loads the dashboard and the 3D scene", async ({ page }) => {
@@ -79,6 +80,9 @@ test("a recording can be exported and imported again", async ({ page }, testInfo
   expect(download.suggestedFilename()).toMatch(/^robot-twin-.*\.json$/);
   const file = testInfo.outputPath(download.suggestedFilename()); // keep the real name for the import log
   await download.saveAs(file);
+  // The file keeps the gripper and blocks too, so a replay shows them (not only the arm)
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  expect(saved.cells.length).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "Clear" }).first().click();
   await page.getByLabel("Import a recording").setInputFiles(file);

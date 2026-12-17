@@ -19,7 +19,7 @@ A browser-based digital twin of a 4-axis robot arm. The arm is rendered in 3D wi
 - Switching from Live to Manual keeps the arm where the stream left it
 - Live line chart of joint angles (last 10 seconds, sampled at 30 Hz, redrawn at 10 fps)
 - Incoming frames are validated and clamped before they reach the scene
-- **Record and replay**: capture up to 60 s of motion (live or manual), then play it back with a scrubber, 0.5× / 1× / 2× speed and loop; export a take as JSON or CSV and import it again later (imports are validated and clamped like live frames)
+- **Record and replay**: capture up to 60 s of motion (live or manual), then play it back with a scrubber, 0.5× / 1× / 2× speed and loop; export a take as JSON or CSV and import it again later (imports are validated and clamped like live frames). Replays also show the gripper and the blocks, so a recorded pick & place (manual or live) plays back with the block being picked up and dropped in the box; JSON files keep them, CSV keeps the joints only
 - **Click to inspect**: click a joint in the 3D view (or its name) to outline it in clay, highlight its slider and chart line, and show its angle and range
 - **Joint limit arcs**: each joint's allowed range drawn around it, turning clay within 10° of a limit
 - **Rotating gripper**: a fourth joint rolls the gripper about the forearm axis (±180°), streamed live like the others; three-joint streams still work (wrist defaults to 0)
@@ -113,6 +113,7 @@ robot-twin/
 - **Forward kinematics.** `tipPosition` computes the fingertip from the three angles and link lengths. A script checked it against Babylon's world matrices for 200 random poses (max error under 1e-6).
 - **Replay.** Recordings store relative timestamps; playback advances a clock with `requestAnimationFrame` × speed and interpolates between the two nearest frames (`sampleAt`, binary search), so replay is smooth at any speed.
 - **Work cycle.** The server's program (`server/motion.ts`) is a list of steps (move, close gripper, carry, drop) with waypoints from the same inverse kinematics the browser uses. It is a pure function of time, so three robots can run it out of step and a browser that reconnects sees exactly where the cell is. Each step's length is worked out so no joint goes faster than 90°/s, under the controller's 120°/s limit, so the arm never lags the program. Every frame carries the cell state (task, gripper, block, box count), and the browser turns it into the same block meshes manual pick & place uses.
+- **Render on demand.** The 3D view only draws a frame when something changed (new pose, camera moving, fingers or blocks still moving). An idle page draws nothing, which saves battery and keeps the browser tests fast on CI machines without a GPU.
 - **Chart.** Frames are pushed into a ref at 30 Hz (about 300 frames over 10 s). React state is updated only every 100 ms, so the chart re-renders at 10 fps rather than on every frame.
 
 ## Build plan

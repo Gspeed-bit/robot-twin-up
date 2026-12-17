@@ -15,6 +15,8 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
+  // One test at a time on CI: the free runners are small, and every page renders WebGL in software
+  workers: CI ? 1 : undefined,
   forbidOnly: CI, // a stray test.only must not silently skip the rest in CI
   retries: CI ? 1 : 0,
   reporter: CI ? [["github"], ["html", { open: "never" }]] : "list",

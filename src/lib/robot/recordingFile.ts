@@ -6,11 +6,16 @@
  * app can recognise and migrate old files. CSV is just a header row and numbers.
  * Imports are treated as untrusted input: every row goes through parseFrame
  * (the same validation as the live stream), so a bad file can't break the arm.
+ *
+ * Version 2 JSON also stores `cells`: the gripper and blocks each time they changed,
+ * so a replayed pick & place shows the blocks. CSV stays joints only (one row per frame).
+ * Version 1 files (no cells) still load.
  */
 import { JOINT_NAMES, parseFrame, type Frame } from "./joints";
+import { parseSnapshot, type CellSnapshot } from "./workcell";
 
 export const FILE_FORMAT = "robot-twin-recording";
-export const FILE_VERSION = 1;
+export const FILE_VERSION = 2;
 /** Imports longer than this are refused, to keep memory and the scrubber sane. */
 export const MAX_IMPORT_MS = 10 * 60_000;
 
@@ -25,8 +30,14 @@ const compact = (f: Frame) => ({
   wrist: round(f.wrist, 2),
 });
 
-export function toJSON(frames: Frame[]): string {
-  return JSON.stringify({ format: FILE_FORMAT, version: FILE_VERSION, units: { t: "ms", angles: "deg" }, frames: frames.map(compact) });
+export function toJSON(frames: Frame[], cells: CellSnapshot[] = []): string {
+  return JSON.stringify({
+    format: FILE_FORMAT,
+    version: FILE_VERSION,
+    units: { t: "ms", angles: "deg" },
+    frames: frames.map(compact),
+    cells: cells.map((c) => ({ t: round(c.t, 1), grip: round(c.grip, 2), blocks: c.blocks })),
+  });
 }
 
 export function toCSV(frames: Frame[]): string {
@@ -34,14 +45,16 @@ export function toCSV(frames: Frame[]): string {
   return [COLUMNS.join(","), ...rows].join("\n") + "\n";
 }
 
-export type ImportResult = { ok: true; frames: Frame[] } | { ok: false; error: string };
+export type ImportResult = { ok: true; frames: Frame[]; cells: CellSnapshot[] } | { ok: false; error: string };
 
 /** Reads a JSON or CSV recording (detected from the content, not the file name). */
 export function parseRecording(text: string): ImportResult {
   const trimmed = text.trim();
   if (!trimmed) return { ok: false, error: "The file is empty" };
-  const raw = trimmed.startsWith("{") || trimmed.startsWith("[") ? rowsFromJSON(trimmed) : rowsFromCSV(trimmed);
+  const isJSON = trimmed.startsWith("{") || trimmed.startsWith("[");
+  const raw = isJSON ? rowsFromJSON(trimmed) : rowsFromCSV(trimmed);
   if (typeof raw === "string") return { ok: false, error: raw };
+  const rawCells = isJSON ? cellsFromJSON(trimmed) : [];
 
   const frames: Frame[] = [];
   for (let i = 0; i < raw.length; i++) {
@@ -60,7 +73,24 @@ export function parseRecording(text: string): ImportResult {
   const t0 = frames[0].t;
   const shifted = frames.map((f) => ({ ...f, t: f.t - t0 }));
   if (shifted[shifted.length - 1].t > MAX_IMPORT_MS) return { ok: false, error: "The recording is longer than 10 minutes" };
-  return { ok: true, frames: shifted };
+
+  // Gripper and blocks: optional. A bad entry drops the whole track (the arm still replays)
+  let cells: CellSnapshot[] = [];
+  if (rawCells.length <= 10_000) {
+    const parsed = rawCells.map(parseSnapshot);
+    if (parsed.every((c) => c !== null)) cells = (parsed as CellSnapshot[]).map((c) => ({ ...c, t: c.t - t0 }));
+  }
+  return { ok: true, frames: shifted, cells };
+}
+
+/** The `cells` array of a version 2 file, or [] (bare arrays and v1 files have none). */
+function cellsFromJSON(text: string): unknown[] {
+  try {
+    const d = JSON.parse(text) as { cells?: unknown };
+    return Array.isArray(d?.cells) ? d.cells : [];
+  } catch {
+    return [];
+  }
 }
 
 function rowsFromJSON(text: string): unknown[] | string {

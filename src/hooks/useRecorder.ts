@@ -8,10 +8,16 @@
  * sampleAt() for the pose at that time, which interpolates between the two
  * nearest frames. So replay is smooth at 0.5×, 1× or 2×, and scrubbing works
  * at any position, not just on recorded frames.
+ *
+ * Alongside the joints it keeps a second, much smaller track: the gripper and
+ * the blocks (CellSnapshot), saved only when they change. Replay shows the
+ * snapshot in force at the current time, so a pick & place plays back with
+ * its blocks being picked up and dropped into the box.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sampleAt } from "@/lib/robot/kinematics";
 import type { Frame, Joints } from "@/lib/robot/joints";
+import { snapshotAt, type CellSnapshot } from "@/lib/robot/workcell";
 
 export const MAX_RECORD_MS = 60_000;
 export type RecorderState = "idle" | "recording" | "ready";
@@ -28,6 +34,12 @@ export function useRecorder(current: Joints) {
 
   const [state, setState] = useState<RecorderState>("idle");
   const [frames, setFrames] = useState<Frame[]>([]);
+  const [cellTrack, setCellTrack] = useState<CellSnapshot[]>([]);
+  // The live gripper and blocks, set by the dashboard (see `setCell`), read by the 30 Hz sampler
+  const cellNow = useRef<Omit<CellSnapshot, "t"> | null>(null);
+  const setCell = useCallback((c: Omit<CellSnapshot, "t">) => {
+    cellNow.current = c;
+  }, []);
   const [origin, setOrigin] = useState<"recorded" | "file">("recorded"); // where `frames` came from
   const [elapsed, setElapsed] = useState(0); // recording length so far
   const [active, setActive] = useState(false); // replay drives the arm
@@ -48,18 +60,30 @@ export function useRecorder(current: Joints) {
     if (state !== "recording") return;
     const start = performance.now();
     const buf: Frame[] = [];
+    const track: CellSnapshot[] = [];
+    let last: Omit<CellSnapshot, "t"> | null = null;
     const id = setInterval(() => {
       const t = performance.now() - start;
       buf.push({ t, ...latest.current });
+      // A new snapshot only when the blocks list or the gripper changed
+      const c = cellNow.current;
+      if (c && (!last || c.blocks !== last.blocks || c.grip !== last.grip)) {
+        track.push({ t, ...c });
+        last = c;
+      }
       setElapsed(t);
       if (t >= MAX_RECORD_MS) {
         setFrames(buf.slice());
+        setCellTrack(track.slice());
         setState("ready");
       }
     }, 1000 / 30);
     return () => {
       clearInterval(id);
-      if (buf.length > 1) setFrames(buf.slice());
+      if (buf.length > 1) {
+        setFrames(buf.slice());
+        setCellTrack(track.slice());
+      }
     };
   }, [state]);
 
@@ -92,6 +116,7 @@ export function useRecorder(current: Joints) {
     setPlaying(false);
     setElapsed(0);
     setFrames([]); // the old take (recorded or imported) is replaced
+    setCellTrack([]);
     setOrigin("recorded");
     setState("recording");
   }, []);
@@ -114,24 +139,28 @@ export function useRecorder(current: Joints) {
   const clear = useCallback(() => {
     exit();
     setFrames([]);
+    setCellTrack([]);
     setState("idle");
   }, [exit]);
 
   /** Replaces the recording with one loaded from a file, ready to play. */
   const load = useCallback(
-    (loaded: Frame[]) => {
+    (loaded: Frame[], cells: CellSnapshot[] = []) => {
       exit();
       setOrigin("file");
       setFrames(loaded);
+      setCellTrack(cells);
       setState("ready");
     },
     [exit],
   );
 
   const pose = active ? sampleAt(frames, position) : null;
+  /** While replaying: the gripper and blocks at this point of the recording (null if it has none). */
+  const cell = active ? snapshotAt(cellTrack, position) : null;
 
   return {
-    state, frames, origin, elapsed, duration, active, playing, position, speed, loop, pose,
+    state, frames, cellTrack, cell, setCell, origin, elapsed, duration, active, playing, position, speed, loop, pose,
     startRecording, stopRecording, play, pause, exit, seek, clear, load, setSpeed, setLoop,
   };
 }

@@ -124,6 +124,13 @@ export default function RobotTwinDashboard() {
   const cell = mode === "live" ? stream.cell : null;
   const liveBlocks = useMemo(() => (cell ? cellBlocks(cell) : null), [cell]);
 
+  // Gripper and blocks as they are now; the recorder saves them alongside the joints.
+  // While replaying, the recording's own snapshot is shown instead.
+  const cellNow = useMemo(() => ({ grip: cell ? cell.grip : pick.grip, blocks: liveBlocks ?? pick.blocks }), [cell, pick.grip, pick.blocks, liveBlocks]);
+  const { setCell } = rec;
+  useEffect(() => setCell(cellNow), [cellNow, setCell]);
+  const shown = rec.cell ?? cellNow;
+
   // ── Event handlers ──────────────────────────────────────────────────────────
   const changeMode = (m: Mode) => {
     if (m === mode) return;
@@ -194,7 +201,7 @@ export default function RobotTwinDashboard() {
   // ── Recording files ─────────────────────────────────────────────────────────
   const exportRecording = (kind: "json" | "csv") => {
     const name = fileName(kind);
-    if (kind === "json") downloadText(name, toJSON(rec.frames), "application/json");
+    if (kind === "json") downloadText(name, toJSON(rec.frames, rec.cellTrack), "application/json");
     else downloadText(name, toCSV(rec.frames), "text/csv");
     log(`Exported ${rec.frames.length} frames to ${name}`, "success");
   };
@@ -204,7 +211,7 @@ export default function RobotTwinDashboard() {
     const result = parseRecording(await file.text());
     if (!result.ok) return log(`Couldn't import ${file.name}: ${result.error}`, "warn");
     poses.cancel();
-    rec.load(result.frames);
+    rec.load(result.frames, result.cells);
     log(`Imported ${file.name} (${(result.frames[result.frames.length - 1].t / 1000).toFixed(1)} s, press Play)`, "success");
   };
 
@@ -447,8 +454,8 @@ export default function RobotTwinDashboard() {
           showLimits={showLimits}
           showEnvelope={showEnvelope}
           theme={theme}
-          grip={cell ? cell.grip : pick.grip}
-          blocks={liveBlocks ?? pick.blocks}
+          grip={shown.grip}
+          blocks={shown.blocks}
           reachMode={reachMode}
           onReachTarget={reachTo}
           target={reachMode ? target : null}
